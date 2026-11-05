@@ -64,6 +64,22 @@ animation, placeholder, rollback 상태를 모두 해제합니다.
 `onChange` 호출만 성공 증거로 사용하지 않습니다. 제어 렌더가 검증되고
 `onAfterDrag({ status: 'dropped' })`가 호출되어야 transaction이 완료됩니다.
 
+## 동기 callback과 재진입 취소 (1.0.0)
+
+Lifecycle callback, 제어형 item setter, copy factory는 동기로 실행하며 transaction은
+반환된 Promise를 await하지 않습니다. 제어 상태는 어댑터의 일반 update·render
+lifecycle을 통해 반영합니다.
+
+제어형 transfer setter 안에서 소유 scope를 동기로 취소하거나 destroy하면 rollback과
+종료가 해당 transaction을 무효화합니다. 기존 apply loop는 남은 transfer setter와
+root change callback 호출 전에 중단합니다. 원래 배열 복구를 위한 rollback setter는
+호출될 수 있습니다. copy factory 안에서 드래그를 동기로 취소한 경우 준비 상태를 다시
+저장하거나 종료된 드래그를 commit하지 않으며 다음 복제 입력은 정상 시작할 수 있습니다.
+
+배열·렌더링 element·사용자 렌더러 자원의 소유권은 소비자에게 유지됩니다. 이번 수정은
+공개 callback·오류 code·종료 reason을 추가하지 않으며 비동기 애플리케이션 작업을
+transaction에 포함하지 않습니다.
+
 ## 포인터 캡처 상실 검증 (0.1.6부터 지원)
 
 센서는 document에서도 입력을 받습니다. 포인터 캡처 해제 자체를

@@ -1,18 +1,19 @@
 # Comins Sortable
 
 <!-- release-summary:start -->
-## 0.1.7 changes
+## 1.0.0 changes
 
-- Add custom placeholder and drag-overlay content renderers for all four adapters.
-- Fix long-lived session history and completed disposer reference retention.
-- Suppress incidental text selection during accepted mouse-handle attempts.
-- Synchronize README and release documentation automatically on version changes.
+- Declare the existing public API stable for 1.x across Vanilla, Core, React,
+  Vue and Svelte, with the same six ESM entries and zero runtime dependencies.
+- Stop controlled transfer callbacks after synchronous scope cancellation or
+  destruction, and keep later copy gestures usable after factory cancellation.
+- Preserve the existing support boundary and known limitations. These fixes
+  require no mandatory API migration from 0.1.7; the major version declares the
+  stable public contract.
 
-[Full changelog](https://github.com/kim1124/comins-sortable/blob/main/CHANGELOG.md) · [Release status](https://github.com/kim1124/comins-sortable/blob/main/docs/verification/0.1.7-local-validation.md)
+[Full changelog](https://github.com/kim1124/comins-sortable/blob/main/CHANGELOG.md) · [Release status](https://github.com/kim1124/comins-sortable/blob/main/docs/verification/1.0.0-local-validation.md)
 
 <!-- release-summary:end -->
-
-**Release status (2026-10-25):** 0.1.7 completed canonical staging. The public registry now resolves 0.1.7; post-publication closure has not been verified in this record. See [status and evidence](https://github.com/kim1124/comins-sortable/blob/main/docs/verification/0.1.7-local-validation.md).
 
 <a href="https://comins-website.vercel.app/ko/"><img src="https://raw.githubusercontent.com/kim1124/comins-sortable/main/example/public/comins-symbol.svg" width="64" height="64" alt="Comins brand website" /></a>
 

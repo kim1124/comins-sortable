@@ -65,6 +65,23 @@ placeholders, and retained rollback state.
 Do not treat `onChange` as proof of success. A successful controlled render and
 `onAfterDrag({ status: 'dropped' })` close the transaction.
 
+## Synchronous callbacks and reentrant cancellation (1.0.0)
+
+Lifecycle callbacks, controlled item setters and copy factories run
+synchronously; the transaction does not await returned Promises. Commit the
+controlled state through the adapter's normal update/render lifecycle.
+
+If a controlled transfer setter synchronously cancels or destroys its owning
+scope, rollback and termination invalidate that transaction. Its old apply loop
+stops before invoking remaining transfer setters or the root change callback.
+Rollback may invoke item setters to restore their original arrays. A copy
+factory that synchronously cancels its drag cannot restore stale prepared-copy
+state or commit the terminated drag; the next copy can start normally.
+
+Consumers continue to own their arrays, rendered elements and custom renderer
+resources. This correction adds no public callback, error code or termination
+reason. It does not make asynchronous application work part of the transaction.
+
 ## Capture-loss regression coverage (since 0.1.6)
 
 The sensor also listens on the document. Releasing pointer capture alone is

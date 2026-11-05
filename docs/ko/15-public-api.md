@@ -4,6 +4,16 @@
 예제는 각 기능 가이드를 따릅니다. 이 문서에 없는 export는 내부 구현으로
 취급합니다.
 
+## 1.x 호환성
+
+1.0.0은 기존 문서화된 공개 API를 안정 계약으로 선언합니다. 호환되는 추가·수정은
+1.x에서 제공하며, 공개 계약의 비호환 변경은 새 major 버전으로 구분합니다.
+1.0.0의 취소 수정 때문에 0.1.7 사용자가 API 사용 코드를 필수로 변경할 필요는 없습니다.
+
+지원 package entry는 `.`, `./core`, `./react`, `./vue`, `./svelte`,
+`./styles.css` 6개입니다. 문서화되지 않은 내부 경로는 안정 계약에 포함하지 않습니다.
+기존 기능·브라우저 제한은 계속 적용합니다.
+
 ## `comins-sortable`
 
 root entry는 Vanilla JavaScript 어댑터입니다.
@@ -99,6 +109,15 @@ import합니다. 선언된 유일한 side-effect entry입니다.
 
 모든 entry point는 ESM이며 ES2020을 대상으로 합니다. React, React DOM, Vue,
 Svelte는 optional peer dependency이고 package의 runtime dependency는 0개입니다.
+peer 범위는 React·React DOM `>=18.2 <20`, Vue `>=3.5 <4`, Svelte `>=5 <6`을
+유지합니다.
+
+DOM 없는 runtime import 검사는 해당 peer가 설치된 환경에서 브라우저 document 없이
+JavaScript entry를 평가하는 범위입니다. React·Vue provider와 area의 SSR 단위 검사도
+통과했습니다. 실제 SSR framework 통합·hydration 수용 검증은 1.0.0 후보에서
+미완료이며, import·단위 검사로 전체 SSR·hydration 정확성을 보장하지 않습니다.
+sortable area의 생성·mount는 브라우저 element와 lifecycle 자원을 사용합니다.
+
 브라우저 증거와 인증 범위는 저장소 [README](../../README.md#browser-support)에서
 관리합니다.
 

@@ -4,6 +4,27 @@ All notable behavior and public API changes to this project are recorded here.
 
 ## Unreleased
 
+## 1.0.0
+
+### Highlights
+
+- Declare the existing public API stable for 1.x across Vanilla, Core, React,
+  Vue and Svelte, with the same six ESM entries and zero runtime dependencies.
+- Stop controlled transfer callbacks after synchronous scope cancellation or
+  destruction, and keep later copy gestures usable after factory cancellation.
+- Preserve the existing support boundary and known limitations. These fixes
+  require no mandatory API migration from 0.1.7; the major version declares the
+  stable public contract.
+
+### 주요 변경
+
+- Vanilla, Core, React, Vue, Svelte의 기존 공개 API를 1.x 안정 계약으로 선언합니다.
+  ESM entry 6개와 runtime dependency 0개 경계를 유지합니다.
+- 동기 scope 취소·종료 후 제어형 transfer callback을 중단하고, copy factory에서
+  취소한 뒤에도 다음 복제 입력이 정상 동작하도록 수정했습니다.
+- 기존 지원 범위와 알려진 제한을 유지합니다. 0.1.7 사용자 코드에 필수 API 이전은
+  없으며, major 전환은 기존 공개 계약의 안정성 선언입니다.
+
 ### Fixed
 
 - Stop controlled transfer callbacks after a consumer setter synchronously cancels

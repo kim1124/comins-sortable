@@ -1,23 +1,26 @@
 # Comins Sortable Documentation
 
 <!-- release-summary:start -->
-## 0.1.7 changes / 주요 변경
+## 1.0.0 changes / 주요 변경
 
-- Add custom placeholder and drag-overlay content renderers for all four adapters.
-- Fix long-lived session history and completed disposer reference retention.
-- Suppress incidental text selection during accepted mouse-handle attempts.
-- Synchronize README and release documentation automatically on version changes.
+- Declare the existing public API stable for 1.x across Vanilla, Core, React,
+  Vue and Svelte, with the same six ESM entries and zero runtime dependencies.
+- Stop controlled transfer callbacks after synchronous scope cancellation or
+  destruction, and keep later copy gestures usable after factory cancellation.
+- Preserve the existing support boundary and known limitations. These fixes
+  require no mandatory API migration from 0.1.7; the major version declares the
+  stable public contract.
 
-- 네 어댑터에서 placeholder·드래그 오버레이 내부 콘텐츠를 직접 렌더링할 수 있습니다.
-- 장기 세션의 이력 누적과 종료된 disposer의 참조 보유를 수정했습니다.
-- 수락한 마우스 핸들 입력 중 의도하지 않은 텍스트 선택 시작을 억제합니다.
-- 버전 변경 시 README 상단과 릴리스 문서를 자동으로 동기화합니다.
+- Vanilla, Core, React, Vue, Svelte의 기존 공개 API를 1.x 안정 계약으로 선언합니다.
+  ESM entry 6개와 runtime dependency 0개 경계를 유지합니다.
+- 동기 scope 취소·종료 후 제어형 transfer callback을 중단하고, copy factory에서
+  취소한 뒤에도 다음 복제 입력이 정상 동작하도록 수정했습니다.
+- 기존 지원 범위와 알려진 제한을 유지합니다. 0.1.7 사용자 코드에 필수 API 이전은
+  없으며, major 전환은 기존 공개 계약의 안정성 선언입니다.
 
-[Release notes](./releases/latest.md) · [검증·배포 상태](./verification/0.1.7-local-validation.md)
+[Release notes](./releases/latest.md) · [검증·배포 상태](./verification/1.0.0-local-validation.md)
 
 <!-- release-summary:end -->
-
-**0.1.7 상태 (2026-10-25):** canonical staging 완료. 현재 공개 registry는 0.1.7을 조회하며 공개 후 마감은 미수행입니다. [상태·검증 기록](./verification/0.1.7-local-validation.md)과 [작업 종료 기록](../reports/2026-10-25-0.1.7-staging-stop.md)을 참고합니다.
 
 This directory separates current user guidance from historical implementation
 plans and design records.
@@ -99,6 +102,9 @@ the open issue and the default dedicated-handle mode.
 
 ## Verification records
 
+- [1.0.0 candidate validation and remaining release gates](./verification/1.0.0-local-validation.md)
+- [1.0.0 functional acceptance matrix](./verification/1.0.0-acceptance.md)
+- [1.0.0 preparation and reproduced cancellation defects](../reports/2026-11-05-1.0.0-preparation.md)
 - [0.1.7 staging completion and current registry status](./verification/0.1.7-local-validation.md)
 - [0.1.7 staging work stop and documentation record](../reports/2026-10-25-0.1.7-staging-stop.md)
 

@@ -4,6 +4,17 @@ This reference inventories the package entry points and their public values and
 types. The feature guides explain behavior and provide complete examples. If an
 export is not listed here, treat it as internal implementation.
 
+## 1.x compatibility
+
+Version 1.0.0 declares the existing documented public API stable. Compatible
+additions and fixes remain within 1.x; incompatible public contract changes
+require a new major version. The cancellation fixes in 1.0.0 do not require
+0.1.7 consumers to change their API usage.
+
+The six supported package entries are `.`, `./core`, `./react`, `./vue`,
+`./svelte`, and `./styles.css`. Undocumented internal paths are outside this
+contract. Existing feature and browser limitations continue to apply.
+
 ## `comins-sortable`
 
 The root entry is the Vanilla JavaScript adapter.
@@ -99,7 +110,17 @@ presets. It is the only declared side-effect entry. See
 
 All entry points are ESM and target ES2020. React, React DOM, Vue, and Svelte are
 optional peer dependencies; the package has zero runtime dependencies. The
-browser evidence and certification boundary are maintained in the repository
+peer ranges remain React and React DOM `>=18.2 <20`, Vue `>=3.5 <4`, and
+Svelte `>=5 <6`.
+
+DOM-free runtime import checks cover JavaScript entry evaluation without a
+browser document when the corresponding peers are installed. React and Vue
+provider/area SSR unit tests also pass. Actual SSR framework integration and
+hydration acceptance remain incomplete for the 1.0.0 candidate; the import and
+unit checks do not establish complete SSR or hydration correctness. Creating
+and mounting a sortable area uses browser elements and lifecycle resources.
+
+The browser evidence and certification boundary are maintained in the repository
 [README](../../README.md#browser-support).
 
 The optional feedback renderer contracts are available in 0.1.7; see [content renderer lifecycle and restrictions](./13-placeholder.md#custom-content-renderers).
