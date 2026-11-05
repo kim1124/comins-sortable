@@ -43,9 +43,11 @@ export function createDomTransaction(registry: DomTransactionRegistry): DomTrans
     return boundary;
   };
   let snapshot: DomSnapshot | null = null;
+  let preparationVersion = 0;
   let preparedCopy: { sourceAreaId: string; element: Element; itemId: SortableId } | null = null;
 
   const prepareCopy = (areaId: string, context: CopyItemContext): SortableId => {
+    const version = preparationVersion;
     if (preparedCopy !== null) {
       throw new SortableError('INVALID_OPTION');
     }
@@ -76,7 +78,9 @@ export function createDomTransaction(registry: DomTransactionRegistry): DomTrans
         throw new SortableError('DUPLICATE_ITEM_ID');
       }
     }
-    preparedCopy = { sourceAreaId: areaId, element: copy, itemId };
+    if (preparationVersion === version) {
+      preparedCopy = { sourceAreaId: areaId, element: copy, itemId };
+    }
     return itemId;
   };
 
@@ -138,6 +142,7 @@ export function createDomTransaction(registry: DomTransactionRegistry): DomTrans
   };
 
   const rollback = (): void => {
+    preparationVersion += 1;
     if (snapshot === null) {
       preparedCopy = null;
       return;
@@ -165,6 +170,7 @@ export function createDomTransaction(registry: DomTransactionRegistry): DomTrans
     apply,
     rollback,
     release() {
+      preparationVersion += 1;
       snapshot = null;
       preparedCopy = null;
     },

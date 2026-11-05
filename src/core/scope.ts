@@ -573,6 +573,7 @@ export function createSortableScopeInternal(
           destination,
         };
         const copiedItemId = prepareCopy(copyContext);
+        if (active !== dragging) return;
         if (typeof copiedItemId !== 'string' && typeof copiedItemId !== 'number') {
           throw new SortableError('MISSING_ITEM_ID');
         }

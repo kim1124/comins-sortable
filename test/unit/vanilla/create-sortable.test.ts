@@ -134,6 +134,50 @@ test('createSortable copies a distinct element without removing the source', asy
   assert.deepEqual(operations, ['copy']);
 });
 
+test('cancellation from copyElement leaves the next copy usable', async (t) => {
+  const { createSortable } = await import('../../../src/index.js');
+  const platform = fakePlatform();
+  const todo = area(platform.document, 0, ['a', 'b']);
+  const done = area(platform.document, 200, ['c']);
+  const errors: unknown[] = [];
+  const reasons: string[] = [];
+  const changes: string[] = [];
+  let factoryCalls = 0;
+  const sortable = createSortable(todo, {
+    ...options(),
+    group: { name: 'tasks', pull: 'copy' },
+    copyElement: () => {
+      factoryCalls += 1;
+      if (factoryCalls === 1) sortable.cancel();
+      return fakeElement('LI', {
+        ownerDocument: platform.document,
+        attributes: { 'data-sortable-id': `b-copy-${factoryCalls}` },
+      });
+    },
+    onChange: (change) => changes.push(change.operation),
+    onAfterDrag: (result) => reasons.push(result.reason),
+    onError: (error) => errors.push(error),
+  });
+  sortable.registerArea(done, { areaId: 'done', group: 'tasks', item: '[data-sortable-id]' });
+  t.after(() => sortable.destroy());
+
+  transfer(platform, todo, done);
+  const first = { errors: errors.map((error) => (error as { code?: string }).code), done: ids(done) };
+  transfer(platform, todo, done);
+
+  assert.deepEqual({ first, factoryCalls, reasons, changes, errors, todo: ids(todo), done: ids(done) }, {
+    first: { errors: [], done: ['c'] },
+    factoryCalls: 2,
+    reasons: ['escape', 'drop'],
+    changes: ['copy'],
+    errors: [],
+    todo: ['a', 'b'],
+    done: ['b-copy-2', 'c'],
+  });
+  assert.equal(platform.listenerCount(), 0);
+  assert.equal(platform.frameCount(), 0);
+});
+
 test('createSortable restores the source before after-drag after a user onChange error', async () => {
   const { createSortable } = await import('../../../src/index.js');
   const platform = fakePlatform();

@@ -4,6 +4,13 @@ All notable behavior and public API changes to this project are recorded here.
 
 ## Unreleased
 
+### Fixed
+
+- Stop controlled transfer callbacks after a consumer setter synchronously cancels
+  or destroys its scope. Preserve the rolled-back source and destination state.
+- Discard copy preparation interrupted by cancellation and stop the terminated
+  commit, keeping the next copy gesture usable in Vanilla and framework adapters.
+
 ## 0.1.7
 
 ### Highlights

@@ -595,6 +595,144 @@ function coreScope(platform: ReturnType<typeof fakePlatform>) {
   );
 }
 
+for (const termination of ['cancel', 'destroy'] as const) {
+  test(`real Core ${termination} from the source setter stops the remaining transfer callbacks`, (t) => {
+    const platform = fakePlatform();
+    const errors: unknown[] = [];
+    const calls: string[] = [];
+    const originalTodo: readonly Task[] = [{ id: 'a' }, { id: 'b' }];
+    const originalDone: readonly Task[] = [{ id: 'c' }];
+    let todoItems = originalTodo;
+    let doneItems = originalDone;
+    const scope = createSvelteSortableScope<Task>({
+      onChange: () => calls.push('change'),
+      onAfterDrag: (result) => calls.push(`after:${result.reason}`),
+      onError: (error) => errors.push(error),
+    }, (scopeOptions) => createSortableScopeInternal(scopeOptions, platform));
+    const sourceArea = sortableArea(platform, 0, ['a', 'b']);
+    const destinationArea = sortableArea(platform, 200, ['c']);
+    const sourceAction = sortable(sourceArea as unknown as HTMLElement, options({
+      scope,
+      items: todoItems,
+      onItemsChange: (items) => {
+        todoItems = items;
+        calls.push(`todo:${items.map((item) => item.id).join(',')}`);
+        if (items.length === 1) scope[termination]();
+      },
+    }));
+    const destinationAction = sortable(destinationArea as unknown as HTMLElement, options({
+      scope,
+      areaId: 'done',
+      items: doneItems,
+      onItemsChange: (items) => {
+        doneItems = items;
+        calls.push(`done:${items.map((item) => item.id).join(',')}`);
+      },
+    }));
+    t.after(() => {
+      sourceAction.destroy();
+      destinationAction.destroy();
+      scope.destroy();
+    });
+
+    transferWithCore(platform, sourceArea, destinationArea);
+
+    assert.deepEqual({ todoItems, doneItems, calls, errors }, {
+      todoItems: originalTodo,
+      doneItems: originalDone,
+      calls: ['todo:a', 'todo:a,b', 'done:c', `after:${termination === 'cancel' ? 'escape' : 'destroyed'}`],
+      errors: [],
+    });
+    assert.equal(platform.listenerCount(), 0);
+    assert.equal(platform.frameCount(), 0);
+  });
+}
+
+test('real Core cancellation from copyItem leaves the next copy usable', (t) => {
+  const platform = fakePlatform();
+  const errors: unknown[] = [];
+  const reasons: string[] = [];
+  const changes: string[] = [];
+  const sourceItems: readonly Task[] = [{ id: 'a' }, { id: 'b' }];
+  let doneItems: readonly Task[] = [{ id: 'c' }];
+  let factoryCalls = 0;
+  const scope = createSvelteSortableScope<Task>({
+    onChange: (change) => changes.push(change.operation),
+    onAfterDrag: (result) => reasons.push(result.reason),
+    onError: (error) => errors.push(error),
+  }, (scopeOptions) => createSortableScopeInternal(scopeOptions, platform));
+  const sourceArea = sortableArea(platform, 0, ['a', 'b']);
+  const destinationArea = sortableArea(platform, 200, ['c']);
+  const sourceAction = sortable(sourceArea as unknown as HTMLElement, options({
+    scope,
+    group: { name: 'tasks', pull: 'copy' },
+    items: sourceItems,
+    copyItem: (item) => {
+      factoryCalls += 1;
+      if (factoryCalls === 1) scope.cancel();
+      return { id: `${item.id}-copy-${factoryCalls}` };
+    },
+  }));
+  const destinationOptions = options({
+    scope,
+    areaId: 'done',
+    items: doneItems,
+    onItemsChange: (items) => {
+      doneItems = items;
+      for (const child of [...destinationArea.fixtureChildren]) destinationArea.removeChild(child);
+      const rendered = sortableArea(platform, 200, items.map((item) => item.id));
+      for (const child of [...rendered.fixtureChildren]) destinationArea.appendChild(child);
+      destinationAction.update({ ...destinationOptions, items });
+    },
+  });
+  const destinationAction = sortable(destinationArea as unknown as HTMLElement, destinationOptions);
+  t.after(() => {
+    sourceAction.destroy();
+    destinationAction.destroy();
+    scope.destroy();
+  });
+
+  transferWithCore(platform, sourceArea, destinationArea);
+  const first = {
+    errors: errors.map((error) => (error as { code?: string }).code),
+    done: doneItems.map((item) => item.id),
+  };
+  transferWithCore(platform, sourceArea, destinationArea);
+  platform.flushFrame();
+
+  assert.deepEqual({ first, factoryCalls, reasons, changes, errors, doneItems }, {
+    first: { errors: [], done: ['c'] },
+    factoryCalls: 2,
+    reasons: ['escape', 'drop'],
+    changes: ['copy'],
+    errors: [],
+    doneItems: [{ id: 'b-copy-2' }, { id: 'c' }],
+  });
+  assert.deepEqual(sourceArea.fixtureChildren.map((item) => item.getAttribute('data-sortable-id')), ['a', 'b']);
+  assert.equal(platform.listenerCount(), 0);
+  assert.equal(platform.frameCount(), 0);
+});
+
+function transferWithCore(
+  platform: ReturnType<typeof fakePlatform>,
+  sourceArea: ReturnType<typeof sortableArea>,
+  destinationArea: ReturnType<typeof sortableArea>,
+) {
+  const source = sourceArea.fixtureChildren[1] as Element;
+  const destination = destinationArea.fixtureChildren[0] as Element;
+  const down = pointer({ target: source, clientX: 10, clientY: 40 });
+  platform.setHits([source, sourceArea]);
+  sourceArea.dispatch('pointerdown', down);
+  platform.dispatchDocument('pointermove', pointer({ ...down, clientX: 14 }));
+  platform.flushFrame();
+  const up = pointer({ ...down, target: destination, clientX: 210, clientY: 1 });
+  platform.setHits([destination, destinationArea]);
+  platform.dispatchDocument('pointermove', up);
+  platform.flushFrame();
+  platform.dispatchDocument('pointerup', up);
+  platform.flushFrame();
+}
+
 test('Svelte action compares and forwards renderer functions without registration churn', () => {
   const harness = svelteActionHarness<Task>();
   const action = harness.action();

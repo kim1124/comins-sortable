@@ -24,6 +24,56 @@ try {
   assert.match(tarballPath, /\.tgz$/, 'package artifact must be a .tgz file');
   await access(tarballPath);
 
+  const frameworkPeers = ['react', 'react-dom', 'vue', 'svelte'];
+  const isolatedConsumers = [
+    { name: 'peerless', peers: [], entries: ['comins-sortable', 'comins-sortable/core', 'comins-sortable/svelte'] },
+    { name: 'react-only', peers: ['react@18.2.0', 'react-dom@18.2.0'], entries: ['comins-sortable/react'] },
+    { name: 'vue-only', peers: ['vue@3.5.0'], entries: ['comins-sortable/vue'] },
+  ];
+  for (const consumer of isolatedConsumers) {
+    const isolatedRoot = join(temporaryRoot, consumer.name);
+    await mkdir(isolatedRoot);
+    await writeFile(join(isolatedRoot, 'package.json'), JSON.stringify({
+      name: `comins-sortable-consumer-${consumer.name}`, private: true, type: 'module',
+    }));
+    execFileSync('npm', [
+      'install', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock',
+      tarballPath, ...consumer.peers,
+    ], { cwd: isolatedRoot, env: npmEnvironment, stdio: 'inherit' });
+
+    const forbiddenPeers = frameworkPeers.filter((peer) => !consumer.peers.some((spec) => spec.startsWith(`${peer}@`)));
+    const installedTree = JSON.parse(execFileSync('npm', ['ls', '--all', '--json'], {
+      cwd: isolatedRoot, env: npmEnvironment, encoding: 'utf8',
+    }));
+    const checkInstalledPeers = (tree) => {
+      for (const [name, dependency] of Object.entries(tree.dependencies ?? {})) {
+        // npm ls may represent a missing optional peer with an empty object.
+        const installed = typeof dependency.version === 'string' || typeof dependency.resolved === 'string';
+        assert.ok(!installed || !forbiddenPeers.includes(name), `${consumer.name}: unnecessary peer ${name} was installed`);
+        checkInstalledPeers(dependency);
+      }
+    };
+    checkInstalledPeers(installedTree);
+
+    const isolatedSmokePath = join(isolatedRoot, 'smoke.mjs');
+    await writeFile(isolatedSmokePath, `import assert from 'node:assert/strict';
+for (const name of ['window', 'document', 'HTMLElement']) {
+  assert.equal(typeof globalThis[name], 'undefined', 'runtime import must run without DOM globals');
+}
+for (const entry of ${JSON.stringify(consumer.entries)}) {
+  const namespace = await import(entry);
+  assert.ok(Object.keys(namespace).length > 0, entry + ' must expose its runtime API');
+}
+for (const peer of ${JSON.stringify(forbiddenPeers)}) {
+  assert.throws(() => import.meta.resolve(peer), { code: 'ERR_MODULE_NOT_FOUND' });
+}
+process.stdout.write(${JSON.stringify(`Isolated ${consumer.name} runtime import passed (no DOM globals).\n`)});
+`);
+    execFileSync(process.execPath, [isolatedSmokePath], {
+      cwd: isolatedRoot, env: npmEnvironment, stdio: 'inherit',
+    });
+  }
+
   const consumerRoot = join(temporaryRoot, 'consumer');
   await mkdir(consumerRoot);
   await writeFile(

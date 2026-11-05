@@ -19,6 +19,7 @@ export interface ControlledTransaction<T> {
 
 export class ControlledTransaction<T> implements ControlledTransaction<T> {
   private originals: readonly BindingSnapshot<T>[] | null = null;
+  private preparationVersion = 0;
   private preparedCopy: {
     sourceAreaId: string;
     item: T;
@@ -31,6 +32,7 @@ export class ControlledTransaction<T> implements ControlledTransaction<T> {
   ) {}
 
   prepareCopy(areaId: string, context: CopyItemContext): string | number {
+    const preparationVersion = this.preparationVersion;
     if (this.preparedCopy !== null) {
       throw new SortableError('INVALID_OPTION');
     }
@@ -52,7 +54,9 @@ export class ControlledTransaction<T> implements ControlledTransaction<T> {
     if (this.registry.hasItemIdInGroup(binding.group, itemId)) {
       throw new SortableError('DUPLICATE_ITEM_ID');
     }
-    this.preparedCopy = { sourceAreaId: areaId, item, itemId };
+    if (this.preparationVersion === preparationVersion) {
+      this.preparedCopy = { sourceAreaId: areaId, item, itemId };
+    }
     return itemId;
   }
 
@@ -74,6 +78,10 @@ export class ControlledTransaction<T> implements ControlledTransaction<T> {
           throw new SortableError('INVALID_OPTION');
         }
         snapshot.binding.setItems(update.items);
+        // A setter may synchronously cancel or destroy the owning Scope.
+        if (this.originals !== snapshots) {
+          return enhancedChange;
+        }
       }
       this.onChange(enhancedChange);
       return enhancedChange;
@@ -110,11 +118,13 @@ export class ControlledTransaction<T> implements ControlledTransaction<T> {
   }
 
   finish(): void {
+    this.preparationVersion += 1;
     this.originals = null;
     this.preparedCopy = null;
   }
 
   rollback(): void {
+    this.preparationVersion += 1;
     const originals = this.originals;
     this.originals = null;
     this.preparedCopy = null;
