@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { beginDrag as beginFixtureDrag } from '../../playwright/helpers/drag.js';
 
-export { domIds, movePointerToDropTarget, waitForFrameworkRender } from '../../playwright/helpers/drag.js';
+export { cancelDragPointer, domIds, movePointerToDropTarget, waitForFrameworkRender } from '../../playwright/helpers/drag.js';
 
 // Playground cards use handles; the package fixtures still exercise whole-item dragging.
 export function beginDrag(

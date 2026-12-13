@@ -148,6 +148,15 @@ export async function movePointerOutside(page: Page): Promise<void> {
   await expect(over).toHaveCount(0);
 }
 
+/** Cancels the pointer pressed by the latest beginDrag; browsers choose their own pointer IDs. */
+export async function cancelDragPointer(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const pointerId = Number(document.documentElement.dataset.testPointerId);
+    if (!Number.isInteger(pointerId)) throw new Error('No drag pointer was recorded');
+    document.dispatchEvent(new PointerEvent('pointercancel', { pointerId }));
+  });
+}
+
 export async function beginDrag(
   page: Page,
   areaId: string,
@@ -187,6 +196,9 @@ export async function beginDrag(
   const previousStart = hasStartOutput ? JSON.parse(await startOutput.innerText()) as { sequence: number } | null : null;
   try {
     await page.mouse.move(origin.x, origin.y);
+    await page.evaluate(() => document.addEventListener('pointerdown', (event) => {
+      document.documentElement.dataset.testPointerId = String(event.pointerId);
+    }, { capture: true, once: true }));
     await page.mouse.down();
     await page.mouse.move(origin.x + 12, origin.y + 12);
     await expect(page.locator('[data-comins-sortable-dragging]')).toHaveCount(1);
