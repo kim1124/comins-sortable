@@ -4,6 +4,8 @@ All notable behavior and public API changes to this project are recorded here.
 
 ## Unreleased
 
+- Re-record the README Playground GIF with 0.1.7. Runtime and public APIs are unchanged.
+
 ## 0.1.7 - 2026-10-25
 
 ### Highlights

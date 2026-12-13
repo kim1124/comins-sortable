@@ -7,24 +7,22 @@ is in [`LICENSE_SCOPE.json`](../LICENSE_SCOPE.json).
 
 ## Current capture
 
-- Capture date: 2026-09-22.
-- Runtime source: `423a01c98fb613233042fe7d7104e2cb29d6c175` plus current local
-  0.1.3 human-review fixes, slot boundaries, drag start modes, and feedback CSS.
+- Capture date: 2026-12-13.
+- Runtime source: `77f6e3b11eb344c6ca50c7510fe9124ad6b31df6` (0.1.7), without local changes.
 - Runtime source manifest SHA-256:
-  `c2c4c75bfd5b74bef7ec2f61927e54b8295ecfda4c01a047e9dc4c0bca83dd94`.
+  `d8ef89dfb686388f754318a31f7e500681ad2c8be05a0e4276c9e53c03fa6352`.
 - Manifest includes `src/`, `example/src/`, `example/public/`, HTML, Vite config,
   package manifest and lockfile. It fingerprints source, not a published release.
 - Adapter and language: React, English.
-- Browser: headed Chromium against the current production Playground preview.
-- Viewport: 1440 × 1100 CSS pixels; GIF: 1080 × 825 pixels.
-- Encoding: 153 captured PNG frames, 147 encoded GIF frames,
-  46.30 seconds per loop, 2,386,636 bytes (approximately 2.39 MB).
+- Browser: headed Chromium 156.0.8078.4 against the production Playground preview.
+- Viewport: 1440 × 1100 CSS pixels; GIF: 1080 × 825 pixels. The drop feedback
+  scene is scrolled so that both lists stay in view.
+- Encoding: 113 captured PNG frames, 109 encoded GIF frames,
+  35.80 seconds per loop, 1,891,505 bytes (approximately 1.89 MB).
   Identical adjacent frames share a hold.
-- GIF SHA-256: `13bfd7f330fad4235e9fe0aabeded1a0dc2fd06cd1c9bb22250ae69e144e4dda`.
-- Tools: Playwright CLI for actual pointer/control input and screenshots, Pillow
+- GIF SHA-256: `259a290d64786c467b4aac2c4bfbd17d9fbad5bae061bb5246139bcdc04c08ec`.
+- Tools: Playwright for actual pointer/control input and screenshots, Pillow
   for resizing, a shared palette and looping GIF encoding.
-- Local capture manifest, raw frames and verified scene results:
-  `output/playwright/2026-09-22-docs-gif/`.
 
 | Scene | Actual interaction and checked result |
 | --- | --- |
@@ -55,6 +53,10 @@ and [current verification](./verification/0.1.3-local-validation.md).
 
 ## Previous captures
 
+- 2026-09-22: the same five scenes from `423a01c98fb613233042fe7d7104e2cb29d6c175`
+  plus then-local 0.1.3 changes. 147 encoded frames, 46.30 seconds,
+  2,386,636 bytes; GIF SHA-256
+  `13bfd7f330fad4235e9fe0aabeded1a0dc2fd06cd1c9bb22250ae69e144e4dda`.
 - 2026-09-16: reset, per-list state updates, subtree movement and scroll-boundary
   feedback. Source `044d35f71178604d6daf0e1f8c6e3710a66a6513` plus then-local
   changes; runtime hash `4a5d0397491ad6ab86648788bc234abcf76db6fc57af0dcf40c56eed5441210e`.

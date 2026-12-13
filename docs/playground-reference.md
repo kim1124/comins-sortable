@@ -47,7 +47,7 @@ DOC 사이트에서 예제를 인용할 때는 **경로, 어댑터, 언어, 검�
 후자는 두 목록에서 기본/사용자 CSS와 대상 수락 여부를 비교합니다. 거부 시에는
 Placeholder를 숨기고 대상·드래그 요소를 표시합니다. DOC 사이트의 모든 예제에서
 핸들만 지원한다고 설명하거나 거부 표시를 Placeholder와 동일시하지 않습니다.
-2026-09-22 [GIF](./playground-preview.md)는 슬롯 복귀, 드래그 시작 영역, 피드백 CSS,
+2026-12-13 [GIF](./playground-preview.md)는 슬롯 복귀, 드래그 시작 영역, 피드백 CSS,
 목록별 상태 갱신과 하위 트리 이동을 실제 Chromium에서 촬영했습니다. 모든 예제나
 Safari 결과를 대표하지 않습니다. Safari 제목 드래그의 선택 잔류는
 [핸들 가이드](./ko/09-handle-acceptance.md)의 과거 관측과 0.1.7 수정·검증 범위를 함께 안내합니다.
@@ -87,7 +87,7 @@ The stable `handle` route now compares handle, title, and whole-card activation.
 comparing default/custom CSS and acceptance across two lists. Rejection hides
 its placeholder and marks the target and dragged element separately. Do not
 present the library as handle-only or conflate rejection with its placeholder.
-The [2026-09-22 GIF](./playground-preview.md) captures slots, drag start modes,
+The [2026-12-13 GIF](./playground-preview.md) captures slots, drag start modes,
 feedback CSS, per-list state updates, and subtree movement in Chromium. It does
 not cover every example or represent Safari behavior. Keep historical Safari title-drag observations separate from the 0.1.7 handle fix
 and its native coverage in the [handle guide](./user/09-handle-acceptance.md).
