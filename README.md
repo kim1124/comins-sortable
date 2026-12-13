@@ -26,7 +26,7 @@ grids, kanban boards, and nested trees with controlled application state.
 · [English docs](https://github.com/kim1124/comins-sortable/blob/main/docs/README.md)
 · [한국어 가이드](https://github.com/kim1124/comins-sortable/blob/main/docs/ko/01-quick-start.md)
 
-![Comins Sortable Playground demonstrating empty-slot return, drag start areas, drop feedback styles, per-list state updates, and subtree movement](https://raw.githubusercontent.com/kim1124/comins-sortable/main/docs/assets/sortable-playground.gif?v=0.1.3-20260922)
+![Comins Sortable Playground demonstrating empty-slot return, drag start areas, drop feedback styles, per-list state updates, and subtree movement](https://raw.githubusercontent.com/kim1124/comins-sortable/main/docs/assets/sortable-playground.gif?v=0.1.7-20261213)
 
 The animation shows real React Playground interactions: emptying and refilling
 a list between fixed slots, changing drag start areas, comparing accepted and
