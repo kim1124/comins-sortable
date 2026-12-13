@@ -1,4 +1,5 @@
 import { createSortable, type Sortable } from '../../src/index.js';
+import { cancelActivePointer } from '../pointer-cancel.js';
 import type { AfterDragResult, SortableChange } from '../../src/core.js';
 
 const app = document.querySelector('#app');
@@ -89,7 +90,7 @@ window.__sortableFixture = {
     scrollable: () => { const scroll = document.querySelector<HTMLElement>('[data-test-scroll]'); scroll?.classList.add('scrollable'); if (scroll?.querySelector('[data-test-scroll-spacer]') === null) { const spacer = document.createElement('div'); spacer.setAttribute('data-test-scroll-spacer', ''); scroll?.append(spacer); } scroll?.scrollTo({ top: 100 }); },
     outside: () => undefined,
     escape: () => undefined,
-    'pointer-cancel': () => [0, 1].forEach((pointerId) => document.dispatchEvent(new PointerEvent('pointercancel', { pointerId, bubbles: true }))),
+    'pointer-cancel': cancelActivePointer,
     blur: () => window.dispatchEvent(new Event('blur')),
     disabled: () => sortable?.updateArea('todo', { disabled: true }),
     reject: () => { rejectDone = true; },
