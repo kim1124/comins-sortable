@@ -4,7 +4,9 @@ All notable behavior and public API changes to this project are recorded here.
 
 ## Unreleased
 
-## 0.1.7
+- Re-record the README Playground GIF with 0.1.7. Runtime and public APIs are unchanged.
+
+## 0.1.7 - 2026-10-25
 
 ### Highlights
 
@@ -107,7 +109,7 @@ All notable behavior and public API changes to this project are recorded here.
   build fresh package output before performance verification.
 - Streamline the README around installation, adapter choice and focused guides.
 
-## 0.1.4
+## 0.1.4 - 2026-10-02
 
 ### Fixed
 

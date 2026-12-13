@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { SortableArea, SortableRoot } from '../../src/react.js';
+import { cancelActivePointer } from '../pointer-cancel.js';
 import type { AfterDragResult, FrameworkSortableChange } from '../../src/core.js';
 
 type Item = { id: string };
@@ -26,7 +27,7 @@ function Fixture() {
       scrollable: () => { const scroll = document.querySelector<HTMLElement>('[data-test-scroll]'); scroll?.classList.add('scrollable'); if (scroll?.querySelector('[data-test-scroll-spacer]') === null) { const spacer = document.createElement('div'); spacer.setAttribute('data-test-scroll-spacer', ''); scroll?.append(spacer); } scroll?.scrollTo({ top: 100 }); },
       outside: () => undefined,
       escape: () => undefined,
-      'pointer-cancel': () => [0, 1].forEach((pointerId) => document.dispatchEvent(new PointerEvent('pointercancel', { pointerId, bubbles: true }))),
+      'pointer-cancel': cancelActivePointer,
       blur: () => window.dispatchEvent(new Event('blur')),
       disabled: () => setTodoDisabled(true),
       reject: () => setRejectDone(true),

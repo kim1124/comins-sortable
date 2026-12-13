@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { exampleIds } from '../../example/src/app/navigation.js';
-import { beginDrag, domIds, dragItem, movePointerToDropTarget, waitForFrameworkRender } from './helpers/drag.js';
+import { beginDrag, cancelDragPointer, domIds, dragItem, movePointerToDropTarget, waitForFrameworkRender } from './helpers/drag.js';
 import { bundleDisplayedExample } from './helpers/source-bundle.js';
 import { registerRendererChecks } from './helpers/feedback-renderer-checks.js';
 
@@ -206,7 +206,9 @@ for (const adapter of adapters) {
       await beginDrag(page, 'todo', 'research', { handle: '.cs-demo-handle' });
       if (ending === 'escape') await page.keyboard.press('Escape');
       else if (ending === 'blur') await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-      else await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1 })));
+      else await cancelDragPointer(page);
+      // Check before mouse.up, which would also end the drag and hide an ignored cancellation.
+      await expect(page.locator('[data-playground-dragging]')).toHaveCount(0);
       await page.mouse.up();
       await expect(page.locator('[data-playground-dragging]')).toHaveCount(0);
       await expectModelAndDom(page, { todo: ['design', 'research', 'build', 'review'] });
@@ -1120,7 +1122,9 @@ for (const adapter of adapters) {
         await drag.moveBefore('todo', 'research'); await drag.drop();
       } else {
         if (ending === 'escape') await page.keyboard.press('Escape');
-        else await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1 })));
+        else await cancelDragPointer(page);
+        // Check before mouse.up, which would also end the drag and hide an ignored cancellation.
+        await expect(page.locator('[data-playground-dragging]')).toHaveCount(0);
         await page.mouse.up();
       }
       await expect(page.locator('[data-playground-dragging]')).toHaveCount(0);
