@@ -37,3 +37,4 @@
   destination hit, then check the final order, termination reason and cleanup.
   An unchanged tree alone does not prove that cycle rejection ran. Keep public
   Playground evidence separate from fixture-only and native-device evidence.
+- After a feature or verification PR merges, run the Contract's post-merge documentation follow-up without a separate request: update affected `README.md`, `docs/user/`, `docs/ko/`, `docs/guides/`, examples, and `CHANGELOG.md`, run `npm run check:docs`, and open a documentation PR. Merging and publishing still need maintainer approval.
