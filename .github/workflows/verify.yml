@@ -59,6 +59,8 @@ jobs:
           package=false
           browser=false
           performance=false
+          # List both sides of a rename, and fail when the diff itself fails.
+          changed_paths=$(git diff --no-renames --name-only "$base_sha" "$head_sha")
           while IFS= read -r path; do
             case "$path" in
               .github/workflows/verify.yml)
@@ -80,7 +82,7 @@ jobs:
                 performance=true
                 ;;
             esac
-          done < <(git diff --name-only "$base_sha" "$head_sha")
+          done <<< "$changed_paths"
 
           printf 'package=%s\nbrowser=%s\nperformance=%s\n' \
             "$package" "$browser" "$performance" >> "$GITHUB_OUTPUT"
@@ -264,3 +266,40 @@ jobs:
           path: |
             test-results/benchmark-sortable.json
             playwright-report/memory-retention/
+
+  required:
+    name: verify
+    if: ${{ always() }}
+    needs: [docs, changes, security, verify, browser, performance]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require selected verification jobs
+        env:
+          DOCS_RESULT: ${{ needs.docs.result }}
+          CHANGE_SCOPE_RESULT: ${{ needs.changes.result }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+          PACKAGE_RESULT: ${{ needs.verify.result }}
+          BROWSER_RESULT: ${{ needs.browser.result }}
+          PERFORMANCE_RESULT: ${{ needs.performance.result }}
+          PACKAGE_SELECTED: ${{ needs.changes.outputs.package }}
+          BROWSER_SELECTED: ${{ needs.changes.outputs.browser }}
+          PERFORMANCE_SELECTED: ${{ needs.changes.outputs.performance }}
+        run: |
+          set -euo pipefail
+          for result in "$DOCS_RESULT" "$CHANGE_SCOPE_RESULT" "$SECURITY_RESULT"; do
+            if [[ "$result" != 'success' ]]; then
+              printf '%s\n' 'required-verification: failed' >&2
+              exit 1
+            fi
+          done
+          # A job selected by the change scope must succeed; only unselected jobs may be skipped.
+          for selection in \
+            "$PACKAGE_SELECTED:$PACKAGE_RESULT" \
+            "$BROWSER_SELECTED:$BROWSER_RESULT" \
+            "$PERFORMANCE_SELECTED:$PERFORMANCE_RESULT"; do
+            if [[ "$selection" != 'true:success' && "$selection" != 'false:skipped' ]]; then
+              printf '%s\n' 'required-verification: failed' >&2
+              exit 1
+            fi
+          done
