@@ -8,7 +8,7 @@ function routes(path) {
   const start = workflow.indexOf('          package=false');
   const end = workflow.indexOf(' >> "$GITHUB_OUTPUT"', start);
   assert.ok(start >= 0 && end > start);
-  const shell = workflow.slice(start, end).replace('done < <(git diff --name-only "$base_sha" "$head_sha")', 'done');
+  const shell = workflow.slice(start, end).replace('done <<< "$changed_paths"', 'done');
   const result = spawnSync('bash', ['-c', shell], { input: `${path}\n`, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   return Object.fromEntries(result.stdout.trim().split('\n').map((line) => line.split('=')));
@@ -61,4 +61,24 @@ test('Browser aggregate rejects failed, cancelled and skipped suites', () => {
     });
     assert.equal(run.status === 0, result === 'success', result);
   }
+});
+
+test('verify aggregate requires selected jobs and allows only unselected jobs to be skipped', () => {
+  const workflow = readFileSync('.github/workflows/verify.yml', 'utf8');
+  const aggregate = workflow.slice(workflow.indexOf('\n  required:\n'));
+  assert.match(aggregate, /name: verify\s+if: \$\{\{ always\(\) \}\}/);
+  const command = aggregate.slice(aggregate.indexOf('run: |') + 'run: |'.length);
+  const jobs = ['PACKAGE', 'BROWSER', 'PERFORMANCE'];
+  const passed = {
+    DOCS_RESULT: 'success', CHANGE_SCOPE_RESULT: 'success', SECURITY_RESULT: 'success',
+    ...Object.fromEntries(jobs.flatMap((job) => [[`${job}_SELECTED`, 'true'], [`${job}_RESULT`, 'success']])),
+  };
+  const passes = (changes) => spawnSync('bash', ['-c', command], { env: { ...process.env, ...passed, ...changes } }).status === 0;
+  assert.equal(passes({}), true);
+  for (const name of ['DOCS', 'CHANGE_SCOPE', 'SECURITY', ...jobs]) {
+    for (const result of ['failure', 'cancelled', 'skipped', '']) {
+      assert.equal(passes({ [`${name}_RESULT`]: result }), false, `${name} ${result}`);
+    }
+  }
+  for (const job of jobs) assert.equal(passes({ [`${job}_SELECTED`]: 'false', [`${job}_RESULT`]: 'skipped' }), true, job);
 });
