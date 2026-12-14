@@ -57,7 +57,7 @@ test('adopts the approved public package boundary under Contract', () => {
   const verify = read('.github/workflows/verify.yml');
 
   assert.match(agents, /managed-start -->/);
-  assert.doesNotMatch(agents, /Comins Contract v\\d/);
+  assert.doesNotMatch(agents, /Comins Contract v\d/);
   assert.match(agents, /comins-governance\/blob\/main\/COMINS_CONTRACT\.md/);
   assert.match(agents, /Governance is the only\s+common-policy owner/i);
   assert.match(agents, /module owns their CI implementation/i);
