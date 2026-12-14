@@ -13,7 +13,7 @@ import type {
   SortableDragOverlayOptions,
 } from '../core/model.js';
 import type { FrameworkAreaBinding } from '../framework/bindings.js';
-import { resolveItemId } from '../framework/item-key.js';
+import { createPositionalItemIdReader, resolveItemId } from '../framework/item-key.js';
 import {
   controllerForScope,
   createSortableScope,
@@ -322,13 +322,7 @@ function createBinding<T>(
     getItemId: (item) => resolveItemId(item, getOptions().itemKey),
     setItems: (items) => getOptions().onItemsChange(items),
     getElement,
-    getItemElements: () => {
-      const area = getElement();
-      const selector = getOptions().item ?? ':scope > *';
-      return Array.from(area.querySelectorAll(selector)).filter(
-        (child) => child.parentElement === area && !child.hasAttribute('data-comins-sortable-placeholder'),
-      );
-    },
+    getItemElements: () => sortableChildren(getElement(), getOptions().item),
     copyItem: (context) => {
       const current = getOptions();
       const item = current.items[context.source.index];
@@ -344,20 +338,13 @@ export function itemIdForElement<T>(
   getArea: () => HTMLElement,
   getOptions: () => SvelteSortableOptions<T>,
 ): (element: Element) => SortableId {
-  return (element) => {
-    const area = getArea();
-    const options = getOptions();
-    if (element.parentElement !== area) throw new SortableError('INVALID_ELEMENT');
-    const selector = options.item ?? ':scope > *';
-    const children = Array.from(area.querySelectorAll(selector)).filter(
-      (child) => child.parentElement === area && !child.hasAttribute('data-comins-sortable-placeholder'),
-    );
-    if (children.length !== options.items.length) throw new SortableError('INVALID_ELEMENT');
-    const index = children.indexOf(element);
-    const item = options.items[index];
-    if (index < 0 || item === undefined) throw new SortableError('INVALID_ELEMENT');
-    return resolveItemId(item, options.itemKey);
-  };
+  return createPositionalItemIdReader(getArea, (area) => sortableChildren(area, getOptions().item), getOptions);
+}
+
+function sortableChildren(area: HTMLElement, selector?: string): Element[] {
+  return Array.from(area.querySelectorAll(selector ?? ':scope > *')).filter(
+    (child) => child.parentElement === area && !child.hasAttribute('data-comins-sortable-placeholder'),
+  );
 }
 
 function toAreaOptions<T>(
