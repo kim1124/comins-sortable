@@ -105,14 +105,38 @@ export function createSortableTree<T>(
       updatesByAreaId.set(update.areaId, update.items);
     }
 
+    const childrenFor = (item: T): readonly T[] => (
+      currentChildrenByNodeId.get(options.getNodeId(item)) ?? options.getChildren(item)
+    );
+    const visiting = new Set<string>();
+    const checked = new Set<string>();
+    const checkForCycles = (items: readonly T[], areaId: string): void => {
+      if (visiting.has(areaId)) throw new SortableError('INVALID_OPTION');
+      if (checked.has(areaId)) return;
+      visiting.add(areaId);
+      for (const item of updatesByAreaId.get(areaId) ?? items) {
+        const children = childrenFor(item);
+        const childAreaId = options.getChildrenAreaId(item);
+        requireItems(children);
+        requireAreaId(childAreaId);
+        checkForCycles(children, childAreaId);
+      }
+      visiting.delete(areaId);
+      checked.add(areaId);
+    };
+    // A move into a descendant can disconnect the entire cycle from the root.
+    // Validate the updated areas before rebuilding only the reachable tree.
+    for (const [areaId, items] of updatesByAreaId) checkForCycles(items, areaId);
+
     const rebuild = (items: readonly T[], areaId: string): readonly T[] => {
+      if (visiting.has(areaId)) throw new SortableError('INVALID_OPTION');
+      visiting.add(areaId);
       const candidate = updatesByAreaId.get(areaId) ?? items;
       let childrenChanged = false;
       const next = candidate.map((item) => {
         const itemChildren = options.getChildren(item);
         requireItems(itemChildren);
-        const children = currentChildrenByNodeId.get(options.getNodeId(item))
-          ?? itemChildren;
+        const children = currentChildrenByNodeId.get(options.getNodeId(item)) ?? itemChildren;
         requireItems(children);
         const childrenAreaId = options.getChildrenAreaId(item);
         requireAreaId(childrenAreaId);
@@ -123,6 +147,7 @@ export function createSortableTree<T>(
         childrenChanged = true;
         return options.withChildren(item, nextChildren);
       });
+      visiting.delete(areaId);
       return childrenChanged ? next : candidate;
     };
 

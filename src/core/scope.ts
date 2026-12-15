@@ -11,6 +11,7 @@ import { SortableError } from './errors.js';
 import { disposeOnce, runCleanups } from './dispose-once.js';
 import { createFeedback } from './feedback.js';
 import { itemBoundary } from './item-boundary.js';
+import { itemIdReaderForPass } from './item-id-reader.js';
 import {
   GeometryCache,
   resolveDirection,
@@ -766,28 +767,25 @@ export function createSortableScopeInternal(
       registry.itemIds(area.options.areaId);
       const areaSnapshots = new Map([...areas.values()].map((candidate) => {
         const elements = directItems(candidate);
-        return [candidate, { elements, ids: elements.map((item) => candidate.options.getItemId(item)) }] as const;
+        return [candidate, { elements, ids: elements.map(itemIdReaderForPass(candidate.options)) }] as const;
       }));
-      const elements = directItems(area);
-      const sourceIndex = elements.indexOf(sourceElement);
-      if (sourceIndex === -1) {
+      const snapshot = areaSnapshots.get(area);
+      const sourceIndex = snapshot?.elements.indexOf(sourceElement) ?? -1;
+      if (snapshot === undefined || sourceIndex === -1) {
         throw new SortableError('INVALID_ELEMENT');
       }
-      const itemId = area.options.getItemId(sourceElement);
+      const { elements, ids } = snapshot;
+      const itemId = ids[sourceIndex];
       if (itemId === undefined || itemId === null) {
         throw new SortableError('MISSING_ITEM_ID');
       }
       const selectedIds = area.options.multiDrag
-        ? orderedSelectedIds(area, itemId)
+        ? orderedSelectedIds(area, ids, itemId)
         : [itemId];
       const selectedIdSet = new Set(selectedIds);
-      const sourceElements = elements.filter((element) => (
-        selectedIdSet.has(area.options.getItemId(element))
-      ));
+      const sourceElements = elements.filter((_, index) => selectedIdSet.has(ids[index]!));
       const destinationIndex = selectedIds.length > 1
-        ? elements.slice(0, sourceIndex).filter((element) => (
-            !selectedIdSet.has(area.options.getItemId(element))
-          )).length
+        ? ids.slice(0, sourceIndex).filter((id) => !selectedIdSet.has(id)).length
         : sourceIndex;
       const context: DragContext = {
         itemId,
@@ -1195,8 +1193,9 @@ export function createSortableScopeInternal(
     if (snapshot === undefined || area.disposed) return false;
     try {
       const elements = directItems(area);
+      const readItemId = itemIdReaderForPass(area.options);
       return elements.length === snapshot.elements.length && elements.every((element, index) => (
-        element === snapshot.elements[index] && area.options.getItemId(element) === snapshot.ids[index]
+        element === snapshot.elements[index] && readItemId(element) === snapshot.ids[index]
       ));
     } catch {
       return false;
@@ -1222,8 +1221,9 @@ export function createSortableScopeInternal(
   }
 
   function updateSelection(area: ScopeArea, element: Element, event: PointerEvent): void {
-    const itemId = area.options.getItemId(element);
-    const ids = directItems(area).map((item) => area.options.getItemId(item));
+    const readItemId = itemIdReaderForPass(area.options);
+    const itemId = readItemId(element);
+    const ids = directItems(area).map(readItemId);
     let selected = selections.get(area.options.areaId);
     if (selected === undefined) {
       selected = new Set();
@@ -1254,12 +1254,10 @@ export function createSortableScopeInternal(
     syncSelection(area);
   }
 
-  function orderedSelectedIds(area: ScopeArea, itemId: SortableId): SortableId[] {
+  function orderedSelectedIds(area: ScopeArea, ids: readonly SortableId[], itemId: SortableId): SortableId[] {
     const selected = selections.get(area.options.areaId);
     if (selected === undefined || !selected.has(itemId)) return [itemId];
-    return directItems(area)
-      .map((element) => area.options.getItemId(element))
-      .filter((candidate) => selected.has(candidate));
+    return ids.filter((id) => selected.has(id));
   }
 
   function updateSelectionAfterChange(change: SortableChange): void {
@@ -1279,8 +1277,9 @@ export function createSortableScopeInternal(
 
   function syncSelection(area: ScopeArea): void {
     const selected = selections.get(area.options.areaId) ?? new Set<SortableId>();
+    const readItemId = itemIdReaderForPass(area.options);
     for (const element of directItems(area)) {
-      const isSelected = selected.has(area.options.getItemId(element));
+      const isSelected = selected.has(readItemId(element));
       if (isSelected) {
         element.classList.add(area.options.selectedClass);
         element.setAttribute('data-comins-sortable-selected', '');
@@ -1571,10 +1570,11 @@ function locateDestination(
       ? new Set(dragging.sourceElements)
       : new Set<Element>();
     const elements = allElements.filter((element) => !excluded.has(element));
+    const readItemId = itemIdReaderForPass(area.options);
     const itemGeometry = elements.map((element) => ({
       element,
       geometry: {
-        id: area.options.getItemId(element),
+        id: readItemId(element),
         rect: rectFor(element),
       } satisfies ItemGeometry,
     }));
@@ -1691,7 +1691,7 @@ function locateDestination(
   const groupAreas = [...areas.values()].filter((area) => !area.disposed);
   const emptyGeometries = groupAreas
     .filter((area) => (
-      directItems(area).filter((element) => (
+      itemsFor(area).filter((element) => (
         area !== dragging.sourceArea || !dragging.sourceElements.includes(element)
       )).length === 0
     ))
@@ -1711,6 +1711,11 @@ function locateDestination(
   const scopeArea = areas.get(area.areaId);
   if (scopeArea === undefined) {
     return { rejection: null };
+  }
+  // Direct hits were checked before drop-policy callbacks. A destination found
+  // through the empty-area threshold can be absent from the hit chain.
+  if (!directAreas.includes(scopeArea) && createsNestedCycle(dragging, scopeArea, areas)) {
+    return { rejection: 'nested-cycle', rejectionTarget: scopeArea.element };
   }
   return {
     rejection: null,

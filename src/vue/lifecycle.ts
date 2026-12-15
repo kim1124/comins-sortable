@@ -13,7 +13,7 @@ import type {
   SortableDragOverlayOptions,
 } from '../core/model.js';
 import type { FrameworkAreaBinding } from '../framework/bindings.js';
-import { resolveItemId } from '../framework/item-key.js';
+import { createPositionalItemIdReader, resolveItemId } from '../framework/item-key.js';
 import type { VueSortableController } from './context.js';
 
 export interface VueAreaLifecycleProps<T> {
@@ -59,6 +59,7 @@ export function createVueAreaLifecycle<T>(options: {
   let ownsController = false;
   let unregister: (() => void) | null = null;
   let registeredOptions: SortableAreaOptions | null = null;
+  const readItemId = itemIdForElement(() => element, () => props);
 
   const ensureController = (): VueSortableController<T> => {
     if (controller !== null) return controller;
@@ -75,7 +76,7 @@ export function createVueAreaLifecycle<T>(options: {
   const register = (): void => {
     if (element === null || unregister !== null) return;
     const binding = createBinding(() => props, () => element, options.emitModelValue);
-    const nextOptions = areaOptions(props, itemIdForElement(() => element, () => props));
+    const nextOptions = areaOptions(props, readItemId);
     unregister = ensureController().registerArea(element, binding, nextOptions);
     registeredOptions = nextOptions;
   };
@@ -89,7 +90,7 @@ export function createVueAreaLifecycle<T>(options: {
         register();
         return;
       }
-      const nextOptions = areaOptions(props, itemIdForElement(() => element, () => props));
+      const nextOptions = areaOptions(props, readItemId);
       if (unregister !== null && registeredOptions !== null) {
         if (!sameOptions(registeredOptions, nextOptions)) {
           ensureController().updateArea(props.areaId, nextOptions);
@@ -137,9 +138,7 @@ function createBinding<T>(
     getElement,
     getItemElements: () => {
       const area = getElement();
-      return area === null ? [] : Array.from(area.children).filter(
-        (child) => child.hasAttribute('data-comins-sortable-item'),
-      );
+      return area === null ? [] : sortableChildren(area);
     },
     copyItem: (context) => {
       const current = getProps();
@@ -156,19 +155,16 @@ export function itemIdForElement<T>(
   getArea: () => HTMLElement | null,
   getProps: () => VueAreaLifecycleProps<T>,
 ): (element: Element) => SortableId {
-  return (element) => {
-    const area = getArea();
-    const props = getProps();
-    if (area === null || element.parentElement !== area) throw new SortableError('INVALID_ELEMENT');
-    const children = Array.from(area.children).filter(
-      (child) => child.hasAttribute('data-comins-sortable-item'),
-    );
-    if (children.length !== props.modelValue.length) throw new SortableError('INVALID_ELEMENT');
-    const index = children.indexOf(element);
-    const item = props.modelValue[index];
-    if (index < 0 || item === undefined) throw new SortableError('INVALID_ELEMENT');
-    return resolveItemId(item, props.itemKey);
-  };
+  return createPositionalItemIdReader(getArea, sortableChildren, () => {
+    const { modelValue, itemKey } = getProps();
+    return { items: modelValue, itemKey };
+  });
+}
+
+function sortableChildren(area: HTMLElement): Element[] {
+  return Array.from(area.children).filter(
+    (child) => child.hasAttribute('data-comins-sortable-item'),
+  );
 }
 
 function areaOptions<T>(
