@@ -130,4 +130,13 @@ with C produces `[C, B, A, D]`.
 Grid insertion follows the dragged card's viewport center, regardless of where
 its handle is grabbed. Move the card one cell to reach that slot, including the
 same column in another row. Area acceptance and `swap` continue to use the
-pointer's actual hit.
+pointer's actual position; swap whitespace uses the fallback described below.
+
+## Swap whitespace
+
+Within the source area, a direct item hit selects that item for swap. Empty
+space uses the existing list/grid insertion-index fallback instead; it can
+therefore select an item even when the pointer does not touch one. For `[A, B]`,
+dragging A into trailing whitespace selects B and emits `swapItemId: B`,
+producing `[B, A]`. A fallback to A's own index leaves the order unchanged.
+This compatibility behavior applies to both list and grid swap.

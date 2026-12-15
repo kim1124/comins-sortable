@@ -75,3 +75,12 @@ four adapters; it does not add a new after-drag reason or lifecycle callback.
 ## Long-lived scopes and memory (0.1.7)
 
 Completed sessions no longer accumulate a state history; disposed Core/Vanilla area handles release their captured references. Cleanup continues after synchronous errors and remains idempotent. Call every owned disposer and release resources created by custom renderers. Safari Inspector/Reader can retain DOM during profiling; object ownership and recovery must be checked separately from heap totals. See [Safari findings and limits](../verification/0.1.7-local-validation.md).
+
+## Changes in 0.1.8
+
+Cancelling or destroying inside `pull` abandons pending activation without an
+after-drag callback. Inside `accept`, the active drag ends once and clears all
+feedback. Vanilla rollback preserves owner-deleted items as deleted, including
+the dragged source, and does not reclaim snapshot items (including the dragged source) moved
+outside the affected areas. Feedback restores the source only while it remains
+in its original parent or the current placeholder destination. Owner-added items are preserved.

@@ -72,3 +72,10 @@ Playground: `transition` and `auto-scroll` under
 <http://127.0.0.1:4003/examples/transition/react>.
 
 The `transitions` route now demonstrates multi-drag; see [Advanced Sorting](./16-advanced-sorting.md).
+
+## Changes in 0.1.8
+
+For two-item source areas, `auto` retains the direction measured before the
+dragged item leaves layout; an explicit direction still takes priority.
+Auto-scroll edge zones are capped at half the container extent on each axis,
+so short containers scroll toward the nearer edge and remain still at center.

@@ -2,11 +2,28 @@
 
 All notable behavior and public API changes to this project are recorded here.
 
-## Unreleased
+## 0.1.8
 
-- Re-record the README Playground GIF with 0.1.7. Runtime and public APIs are unchanged.
-- Improve drag performance for large lists in React, Vue, and Svelte.
-- Respect the drop threshold for empty areas and reject cyclic moves in Tree.
+### Highlights
+
+- Improve drag performance on large React, Vue and Svelte lists.
+- Preserve the original radio selection during copy and table-row previews.
+- Keep application-owned deletions and moves outside the sortable areas during Vanilla rollback.
+- Fix two-item direction detection, short-container scrolling and cancellation inside callbacks.
+
+### 주요 변경
+
+- React·Vue·Svelte에서 대량 목록을 드래그할 때 전체 목록을 읽는 횟수를 줄였습니다.
+- 복사와 테이블 행 미리보기 중 원본 라디오 선택을 유지합니다.
+- Vanilla 롤백 시 앱이 삭제하거나 대상 영역 밖으로 옮긴 항목을 보존합니다.
+- 두 항목의 방향 감지, 짧은 영역의 스크롤 방향, 콜백 안에서 취소한 뒤 남는 표시를 수정했습니다.
+
+### Behavior and compatibility
+
+- Empty destinations respect `emptyInsertThreshold`. Tree moves into a descendant are rejected even when its destination area is empty.
+- Cancelling or destroying a scope inside `pull` or `accept` stops feedback creation. A Vue error handler can consume a listener exception. Reject a move with `accept` before changing the model.
+- The guides explain when the final input reuses an acceptance result and how list and grid swaps treat whitespace.
+- The README animation was recorded with 0.1.7. The public API is unchanged.
 
 ## 0.1.7 - 2026-10-25
 

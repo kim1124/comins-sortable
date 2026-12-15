@@ -1,23 +1,21 @@
 # Comins Sortable Documentation
 
 <!-- release-summary:start -->
-## 0.1.7 changes / 주요 변경
+## 0.1.8 changes / 주요 변경
 
-- Add custom placeholder and drag-overlay content renderers for all four adapters.
-- Fix long-lived session history and completed disposer reference retention.
-- Suppress incidental text selection during accepted mouse-handle attempts.
-- Synchronize README and release documentation automatically on version changes.
+- Improve drag performance on large React, Vue and Svelte lists.
+- Preserve the original radio selection during copy and table-row previews.
+- Keep application-owned deletions and moves outside the sortable areas during Vanilla rollback.
+- Fix two-item direction detection, short-container scrolling and cancellation inside callbacks.
 
-- 네 어댑터에서 placeholder·드래그 오버레이 내부 콘텐츠를 직접 렌더링할 수 있습니다.
-- 장기 세션의 이력 누적과 종료된 disposer의 참조 보유를 수정했습니다.
-- 수락한 마우스 핸들 입력 중 의도하지 않은 텍스트 선택 시작을 억제합니다.
-- 버전 변경 시 README 상단과 릴리스 문서를 자동으로 동기화합니다.
+- React·Vue·Svelte에서 대량 목록을 드래그할 때 전체 목록을 읽는 횟수를 줄였습니다.
+- 복사와 테이블 행 미리보기 중 원본 라디오 선택을 유지합니다.
+- Vanilla 롤백 시 앱이 삭제하거나 대상 영역 밖으로 옮긴 항목을 보존합니다.
+- 두 항목의 방향 감지, 짧은 영역의 스크롤 방향, 콜백 안에서 취소한 뒤 남는 표시를 수정했습니다.
 
-[Release notes](./releases/latest.md) · [검증·배포 상태](./verification/0.1.7-local-validation.md)
+[Release notes](./releases/latest.md) · [검증·배포 상태](./verification/0.1.8-local-validation.md)
 
 <!-- release-summary:end -->
-
-**0.1.7 상태 (2026-10-25):** canonical staging 완료. 현재 공개 registry는 0.1.7을 조회하며 공개 후 마감은 미수행입니다. [상태·검증 기록](./verification/0.1.7-local-validation.md)과 [작업 종료 기록](../reports/2026-10-25-0.1.7-staging-stop.md)을 참고합니다.
 
 This directory separates current user guidance from historical implementation
 plans and design records.

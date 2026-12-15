@@ -82,3 +82,11 @@ Scaled and nested body/source copy checks confirm measured size, retained
 original items, new IDs, final order and feedback cleanup. Table-tagged checks
 are fixtures, not a new public table example. See [feedback coordinates](./13-placeholder.md#feedback-coordinates-since-016)
 and [current verification](../verification/0.1.6-local-validation.md).
+
+## Radio previews in 0.1.8
+
+Built-in copy previews and table-row previews remove cloned radio `name`
+attributes before insertion, preserving the original checked group inside or
+outside forms on drop and cancellation. Consumer `copyElement` output is
+actual application content, not preview content; the application owns its
+radio grouping. Custom overlay renderers own their controls as well.

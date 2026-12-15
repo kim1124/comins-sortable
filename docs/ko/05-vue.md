@@ -42,3 +42,13 @@ Playground: <http://127.0.0.1:4003/examples/simple/vue>
 Vue SFC 검사기로 실제 `.vue` 파일을 검사해야 합니다. 기존 `h()`와 명시적인
 `SortableArea<Item>` 사용도 지원합니다. 부모 Root가 자식 Area에서 트랜잭션의
 항목 타입을 자동으로 추론하지는 않습니다.
+
+## Vue 이벤트 오류
+
+`@change`는 Vue 이벤트 처리 경로를 거칩니다. Vue 3.5 개발 fixture에서는
+처리되지 않은 동기 리스너 예외가 Sortable로 전달되어 `error`와 롤백으로
+끝납니다. `app.config.errorHandler`가 예외를 소비하면 Sortable이 실패를
+감지할 수 없어 반영된 모델은 `drop`으로 끝납니다. 프로덕션 Vue도 처리기
+없이 예외를 소비할 수 있습니다. `@change`에서 던지는 예외를 이식 가능한
+거부 방법으로 쓰지 말고 변경 전 `accept`에서 검증하십시오. 기존 제한을
+명시한 것으로 오류 처리 API 변경은 아닙니다.
