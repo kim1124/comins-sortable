@@ -60,3 +60,11 @@ Playground:
 - <http://127.0.0.1:4003/examples/two-lists/react>
 - <http://127.0.0.1:4003/examples/empty/react>
 - <http://127.0.0.1:4003/examples/accept/react>
+
+## Release-time acceptance
+
+An unchanged pointerup reuses the last evaluated destination; changing only
+application state after the last movement does not re-run `accept`. A queued
+move, changed release coordinates/modifiers, or detected scroll refreshes the
+destination once before commit. Explicitly cancel the active drag when an
+application needs to revoke an already accepted stationary destination.

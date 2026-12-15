@@ -42,3 +42,13 @@ and `update:modelValue`. Check actual `.vue` files with Vue's SFC type checker;
 checking only TypeScript files does not validate template inference. Explicit
 `SortableArea<Item>` with `h()` remains supported. A parent Root does not infer
 its transaction item type from child Areas automatically.
+
+## Vue event errors
+
+`@change` is dispatched through Vue's event handling. With Vue 3.5 in the
+development fixture, an unhandled synchronous listener error propagates to
+Sortable and ends with `error` and rollback. If `app.config.errorHandler`
+consumes that error, Sortable cannot detect it: a committed model ends with
+`drop`. Production Vue may also consume errors without a handler. Do not use
+throwing from `@change` as a portable veto; validate with `accept` before the
+change. This is an existing limitation, not an error-handling API change.

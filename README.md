@@ -1,18 +1,16 @@
 # Comins Sortable
 
 <!-- release-summary:start -->
-## 0.1.7 changes
+## 0.1.8 changes
 
-- Add custom placeholder and drag-overlay content renderers for all four adapters.
-- Fix long-lived session history and completed disposer reference retention.
-- Suppress incidental text selection during accepted mouse-handle attempts.
-- Synchronize README and release documentation automatically on version changes.
+- Improve drag performance on large React, Vue and Svelte lists.
+- Preserve the original radio selection during copy and table-row previews.
+- Keep application-owned deletions and moves outside the sortable areas during Vanilla rollback.
+- Fix two-item direction detection, short-container scrolling and cancellation inside callbacks.
 
-[Full changelog](https://github.com/kim1124/comins-sortable/blob/main/CHANGELOG.md) · [Release status](https://github.com/kim1124/comins-sortable/blob/main/docs/verification/0.1.7-local-validation.md)
+[Full changelog](https://github.com/kim1124/comins-sortable/blob/main/CHANGELOG.md) · [Release status](https://github.com/kim1124/comins-sortable/blob/main/docs/verification/0.1.8-local-validation.md)
 
 <!-- release-summary:end -->
-
-**Release status (2026-10-25):** 0.1.7 completed canonical staging. The public registry now resolves 0.1.7; post-publication closure has not been verified in this record. See [status and evidence](https://github.com/kim1124/comins-sortable/blob/main/docs/verification/0.1.7-local-validation.md).
 
 <a href="https://comins-website.vercel.app/ko/"><img src="https://raw.githubusercontent.com/kim1124/comins-sortable/main/example/public/comins-symbol.svg" width="64" height="64" alt="Comins brand website" /></a>
 
