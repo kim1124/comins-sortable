@@ -473,3 +473,20 @@ test('an explicit mouse handle suppresses incidental selection only for its poin
   assert.equal(blocked, 1);
   assert.equal(platform.listenerCount(), 0);
 });
+
+for (const change of ['none', 'coordinate', 'modifier', 'queued'] as const) {
+  test(`pointerup processes ${change} input without duplicate move callbacks`, () => {
+    const { events, platform, sensor, snapshots } = sensorFixture();
+    const item = fakeElement('LI');
+    sensor.pointerDown(pointer({ target: item }), item);
+    sensor.pointerMove(pointer({ clientX: 20, target: item })); platform.flushFrame();
+    sensor.pointerMove(pointer({ clientX: 40, target: item })); platform.flushFrame();
+    const before = events.filter((event) => event === 'move').length;
+    const final = pointer({ clientX: change === 'coordinate' || change === 'queued' ? 50 : 40, altKey: change === 'modifier', target: item });
+    if (change === 'queued') sensor.pointerMove(final);
+    sensor.pointerUp(final);
+    assert.equal(events.filter((event) => event === 'move').length - before, change === 'none' ? 0 : 1);
+    assert.equal(snapshots[snapshots.length - 1]?.altKey, change === 'modifier');
+    assert.equal(platform.frameCount(), 0);
+  });
+}

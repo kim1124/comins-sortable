@@ -247,7 +247,11 @@ export function createFeedback(
       }
     },
     rollback() {
-      if (mode === 'move' && originalParent !== null) {
+      // Roll back only within the source/destination owned by this gesture.
+      // The consumer may have relocated the source while handling onChange.
+      const currentParent = source.parentElement;
+      if (mode === 'move' && originalParent !== null && currentParent !== null
+        && (currentParent === originalParent || currentParent === placeholder.parentElement)) {
         const before = originalNext !== null && originalNext.parentNode === originalParent
           ? originalNext
           : null;
@@ -272,6 +276,10 @@ function isTableLayoutItem(source: Element): boolean {
 }
 
 function sanitizeDragPreview(element: Element): void {
+  // Detached previews must not join the source's native radio group.
+  if (element.tagName === 'INPUT' && element.getAttribute('type')?.toLowerCase() === 'radio') {
+    element.removeAttribute('name');
+  }
   element.removeAttribute('id');
   element.removeAttribute('data-comins-sortable-item');
   element.removeAttribute('data-sortable-id');

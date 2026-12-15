@@ -155,3 +155,36 @@ test('table move feedback removes the source from table layout and restores it',
   assert.equal(source.style.display, 'table-cell');
   assert.equal(body.fixtureChildren.length, 0);
 });
+
+test('detached previews isolate radio names before insertion without changing originals', () => {
+  for (const tag of ['LI', 'TR']) {
+    const platform = fakePlatform();
+    const radio = fakeElement('INPUT', { ownerDocument: platform.document, attributes: { type: 'radio', name: 'choice' } });
+    const source = fakeElement(tag, { ownerDocument: platform.document, children: [radio] });
+    const feedback = createFeedback(source, platform, {}, tag === 'TR' ? 'move' : 'copy');
+    const preview = Array.from(platform.document.body.children).find((child) => child.hasAttribute('data-comins-sortable-dragging'))!;
+    assert.equal(preview.children[0]!.hasAttribute('name'), false);
+    assert.equal(radio.getAttribute('name'), 'choice');
+    feedback.destroy();
+  }
+});
+
+for (const location of ['destination', 'outside', 'deleted'] as const) {
+  test(`feedback rollback respects source ownership after ${location}`, () => {
+    const platform = fakePlatform();
+    const original = fakeElement('UL', { ownerDocument: platform.document });
+    const destination = fakeElement('UL', { ownerDocument: platform.document });
+    const outside = fakeElement('ASIDE', { ownerDocument: platform.document });
+    const source = fakeElement('LI', { ownerDocument: platform.document });
+    original.appendChild(source);
+    const feedback = createFeedback(source, platform);
+    feedback.place(destination, null);
+    destination.appendChild(source);
+    if (location === 'outside') outside.appendChild(source);
+    if (location === 'deleted') source.remove();
+    feedback.rollback();
+    assert.equal(source.parentElement, location === 'destination' ? original : location === 'outside' ? outside : null);
+    assert.equal(feedback.placeholder.parentElement, null);
+    assert.equal(source.hasAttribute('data-comins-sortable-dragging'), false);
+  });
+}

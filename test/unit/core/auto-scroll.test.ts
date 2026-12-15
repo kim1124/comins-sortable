@@ -218,3 +218,19 @@ test('RTL page scrolling can start from its right edge and stops at its left edg
   assert.equal(scroller.step(input), null);
   assert.equal(platform.window.scrollX, -200);
 });
+
+for (const [coordinate, sign] of [[0, -1], [1, -1], [15, 0], [29, 1], [30, 1]]) {
+  test(`short container edge ${coordinate} scrolls toward the nearest edge`, () => {
+    const platform = fakePlatform();
+    const container = fakeElement('DIV', {
+      ownerDocument: platform.document,
+      rect: { left: 0, top: 0, right: 30, bottom: 30, width: 30, height: 30 },
+      computedStyle: { overflowY: 'auto', overflowX: 'auto' },
+      clientHeight: 30, scrollHeight: 300, clientWidth: 30, scrollWidth: 300,
+    });
+    container.scrollTop = 50; container.scrollLeft = 50;
+    createAutoScroller(platform).step({ enabled: true, point: { x: coordinate!, y: coordinate! }, hitChain: [container] });
+    assert.equal(Math.sign(container.scrollTop - 50), sign);
+    assert.equal(Math.sign(container.scrollLeft - 50), sign);
+  });
+}
