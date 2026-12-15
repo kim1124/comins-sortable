@@ -11,7 +11,7 @@ function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'sortable-release-docs-'));
   mkdirSync(join(root, 'docs/verification'), { recursive: true });
   writeFileSync(join(root, 'docs/verification/0.1.8-local-validation.md'), '# Candidate evidence\n');
-  writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '0.1.8' }));
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '0.1.8', files: ['docs/verification/0.1.8-local-validation.md'] }));
   writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n\n## Unreleased\n\n## 0.1.8\n\n### Highlights\n\n- Future feature.\n\n### 주요 변경\n\n- 다음 버전 기능.\n\n### Fixed\n\n- Future fix.\n\n## 0.1.7\n\n- Old change.\n');
   writeFileSync(join(root, 'README.md'), '# Sortable\n\nInstall instructions.\n');
   writeFileSync(join(root, 'docs/README.md'), '# Docs\n\nGuides.\n');
@@ -63,10 +63,18 @@ test('npm version lifecycle uses the updated manifest version without creating a
   try {
     mkdirSync(join(root, 'scripts'));
     copyFileSync(script, join(root, 'scripts/sync-release-docs.mjs'));
-    writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'release-fixture', version: '0.1.7', scripts: { version: 'node scripts/sync-release-docs.mjs --write' } }));
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'release-fixture', version: '0.1.7', files: ['dist', 'docs/verification/0.1.7-local-validation.md'], scripts: { version: 'node scripts/sync-release-docs.mjs --write' } }));
     const result = spawnSync('npm', ['version', '0.1.8', '--no-git-tag-version', '--ignore-scripts=false'], { cwd: root, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     assert.match(readFileSync(join(root, 'README.md'), 'utf8'), /0\.1\.8/);
+    const path = join(root, 'package.json');
+    const manifest = JSON.parse(readFileSync(path, 'utf8'));
+    assert.deepEqual(manifest.files, ['dist', 'docs/verification/0.1.8-local-validation.md']);
+    manifest.files[1] = 'docs/verification/0.1.7-local-validation.md';
+    writeFileSync(path, JSON.stringify(manifest));
+    assert.notEqual(run(root, '--check').status, 0);
+    assert.equal(readFileSync(path, 'utf8'), JSON.stringify(manifest));
+    assert.equal(run(root, '--write').status, 0);
     assert.equal(run(root, '--check').status, 0);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

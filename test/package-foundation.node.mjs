@@ -168,6 +168,13 @@ test('ships the product guide set and resolves relative links inside the npm pac
       if (!target || /^[a-z]+:/i.test(target)) continue;
       const resolved = posix.join(posix.dirname(file), target);
       assert.ok(paths.has(resolved), `${file} links outside the package: ${href}`);
+      const fragment = href.split('#')[1];
+      if (fragment && resolved.endsWith('.md')) {
+        const text = readFileSync(join(root, resolved), 'utf8');
+        const headings = [...text.matchAll(/^#{1,6} +(.+)$/gm)].map(([, heading]) =>
+          heading.toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, '').replaceAll(' ', '-'));
+        assert.ok(headings.includes(decodeURIComponent(fragment)), `${file} has a broken anchor: ${href}`);
+      }
     }
   }
   assert.deepEqual([...paths].filter((path) => path.startsWith('docs/')).sort(),

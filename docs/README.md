@@ -28,7 +28,7 @@ repository Playground to try multi-drag, thresholds, grid, and swap.
 사용자 가이드는 Comins Sortable의 공개 API 사용법을 설명합니다.
 저장소 Playground에서 다중 드래그, threshold, grid, swap을 확인할 수 있습니다.
 
-See [versioning and documentation automation](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/release-docs.md) for future releases.
+See [versioning and documentation automation](https://github.com/kim1124/comins-sortable/blob/main/docs/verification/release-docs.md) for future releases.
 
 ## User guides
 

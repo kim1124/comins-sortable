@@ -86,6 +86,6 @@ bytes and raw frames are preserved in local output; they are not current proof.
    older npm tarball no longer contains the current documents; refresh the exact
    artifact before publication.
 
-Keep raw frames outside tracked source. The npm package excludes `docs/` and
-`example/`, so README image URLs use the repository's raw asset URLs. Local
+Keep raw frames outside tracked source. The npm package includes product guides but excludes
+`docs/assets/` and `example/`. The README uses raw GitHub image URLs. Local
 image updates become visible at those URLs only after the files reach `main`.
