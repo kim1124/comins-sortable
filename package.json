@@ -38,6 +38,13 @@
     "dist",
     "README.md",
     "CHANGELOG.md",
+    "docs/README.md",
+    "docs/user",
+    "docs/ko",
+    "docs/playground-preview.md",
+    "docs/playground-reference.md",
+    "docs/releases/latest.md",
+    "docs/verification/0.1.8-local-validation.md",
     "LICENSE"
   ],
   "sideEffects": [

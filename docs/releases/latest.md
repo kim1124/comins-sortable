@@ -17,6 +17,8 @@
 
 ### Behavior and compatibility
 
+- The npm package includes the English and Korean guides, API reference, Playground notes and release notes under `docs/`.
+
 - Empty destinations respect `emptyInsertThreshold`. Tree moves into a descendant are rejected even when its destination area is empty.
 - Cancelling or destroying a scope inside `pull` or `accept` stops feedback creation. A Vue error handler can consume a listener exception. Reject a move with `accept` before changing the model.
 - The guides explain when the final input reuses an acceptance result and how list and grid swaps treat whitespace.

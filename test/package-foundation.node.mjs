@@ -1,6 +1,7 @@
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join, posix } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -36,7 +37,11 @@ test('declares the approved public package boundary', () => {
   assert.equal(Object.hasOwn(manifest, 'dependencies'), false);
   assert.deepEqual(manifest.peerDependencies, peers);
   assert.deepEqual(manifest.peerDependenciesMeta, peerMeta);
-  assert.deepEqual(manifest.files, ['dist', 'README.md', 'CHANGELOG.md', 'LICENSE']);
+  assert.deepEqual(manifest.files, [
+    'dist', 'README.md', 'CHANGELOG.md', 'docs/README.md', 'docs/user', 'docs/ko',
+    'docs/playground-preview.md', 'docs/playground-reference.md', 'docs/releases/latest.md',
+    `docs/verification/${manifest.version}-local-validation.md`, 'LICENSE',
+  ]);
   assert.deepEqual(manifest.sideEffects, ['./dist/styles.css']);
   assert.deepEqual(manifest.exports, {
     '.': {
@@ -140,4 +145,38 @@ test('defines package build, test, and typecheck entry points', () => {
   ]) {
     assert.equal(existsSync(join(root, relativePath)), true, `${relativePath} must exist`);
   }
+});
+
+test('ships the product guide set and resolves relative links inside the npm package', () => {
+  const [pack] = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--ignore-scripts', '--json'], {
+    cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+  }));
+  const paths = new Set(pack.files.map(({ path }) => path));
+  const expected = [
+    'README.md', 'CHANGELOG.md', 'docs/README.md',
+    'docs/playground-preview.md', 'docs/playground-reference.md',
+    'docs/releases/latest.md', `docs/verification/${pack.version}-local-validation.md`,
+    ...['ko', 'user'].flatMap((lang) => readdirSync(join(root, 'docs', lang))
+      .filter((name) => name.endsWith('.md')).map((name) => `docs/${lang}/${name}`)),
+  ];
+  for (const file of expected) {
+    assert.ok(paths.has(file), `missing package file: ${file}`);
+    if (!file.endsWith('.md')) continue;
+    const markdown = readFileSync(join(root, file), 'utf8');
+    for (const [, href] of markdown.matchAll(/\]\(([^)]+)\)/g)) {
+      const [target] = href.split(/[?#]/);
+      if (!target || /^[a-z]+:/i.test(target)) continue;
+      const resolved = posix.join(posix.dirname(file), target);
+      assert.ok(paths.has(resolved), `${file} links outside the package: ${href}`);
+      const fragment = href.split('#')[1];
+      if (fragment && resolved.endsWith('.md')) {
+        const text = readFileSync(join(root, resolved), 'utf8');
+        const headings = [...text.matchAll(/^#{1,6} +(.+)$/gm)].map(([, heading]) =>
+          heading.toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, '').replaceAll(' ', '-'));
+        assert.ok(headings.includes(decodeURIComponent(fragment)), `${file} has a broken anchor: ${href}`);
+      }
+    }
+  }
+  assert.deepEqual([...paths].filter((path) => path.startsWith('docs/')).sort(),
+    expected.filter((path) => path.startsWith('docs/')).sort());
 });

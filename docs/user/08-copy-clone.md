@@ -81,7 +81,7 @@ remain intact.
 Scaled and nested body/source copy checks confirm measured size, retained
 original items, new IDs, final order and feedback cleanup. Table-tagged checks
 are fixtures, not a new public table example. See [feedback coordinates](./13-placeholder.md#feedback-coordinates-since-016)
-and [current verification](../verification/0.1.6-local-validation.md).
+and [current verification](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.6-local-validation.md).
 
 ## Radio previews in 0.1.8
 

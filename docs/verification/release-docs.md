@@ -19,6 +19,7 @@
 4. npm `version` lifecycle이 새 manifest 버전을 읽어 `npm run docs:sync`를 실행한다.
    README 제목 바로 아래 영문 요약, 문서 인덱스의 영문·국문 요약,
    `docs/releases/latest.md`의 전체 변경 사항이 생성된다. 생성 블록 밖의 문구는 유지한다.
+   `package.json`의 `files`에서 해당 버전의 검증 기록 경로도 함께 갱신한다.
 5. `npm run check:docs`와 변경에 맞는 검증을 실행한다. `npm run verify`에도
    동기화 검사가 포함된다. 원격 Docs CI는 문서 변경만 있는 경우에도 검사한다.
 
@@ -36,5 +37,5 @@
 관련 가이드를 먼저 갱신하고 검증하며, 과거 보고서는 당시 결과로 보존한다.
 다른 Comins 모듈·문서 사이트의 갱신 및 공개 게시에는 해당 저장소의 별도 작업이 필요하다.
 
-README와 CHANGELOG는 npm 패키지에 포함되지만 문서 디렉터리는 기존 패키지 경계에
-따라 GitHub에서 제공한다. 문서 갱신 성공은 npm 게시 완료나 native 장치 검증을 의미하지 않는다.
+npm 패키지에는 README와 CHANGELOG, 한영 가이드와 API, Playground 설명서, 최신
+릴리스 노트와 해당 버전의 검증 기록을 포함한다. 과거 보고서와 GIF는 GitHub에서 제공한다. 문서 갱신 성공은 npm 게시 완료나 native 장치 검증을 의미하지 않는다.

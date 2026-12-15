@@ -94,7 +94,7 @@ screen-orientation changes. No new option or mobile-only sorting mode is added.
 Detached copy/table previews retain measured viewport dimensions without clone
 min/max clamps. Ancestor overflow/paint clipping still follows consumer CSS.
 Nonlinear 3D perspective and transforms changed during a gesture are outside
-the recorded support evidence. See [recorded 0.1.6 validation](../verification/0.1.6-local-validation.md)
+the recorded support evidence. See [recorded 0.1.6 validation](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.6-local-validation.md)
 for tested cases, desktop Computer Use and its release record.
 
 ## Custom content renderers
@@ -139,4 +139,4 @@ framework-specific render components are outside this extension.
 Enable **Render custom content** in the drop-feedback-style Playground example.
 Keep the existing class/preset API for CSS-only appearance changes.
 
-Renderer options were added in 0.1.7. Mid-gesture transform changes remain a known limitation; see [0.1.7 status](../verification/0.1.7-local-validation.md).
+Renderer options were added in 0.1.7. Mid-gesture transform changes remain a known limitation; see [0.1.7 status](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.7-local-validation.md).

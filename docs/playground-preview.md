@@ -1,9 +1,9 @@
 # Playground preview asset
 
-[`assets/sortable-playground.gif`](./assets/sortable-playground.gif) is captured
+[`assets/sortable-playground.gif`](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/assets/sortable-playground.gif) is captured
 from the actual Comins Sortable Playground. It contains first-party UI and demo
 data from `example/`, under the repository MIT license. Its asset declaration
-is in [`LICENSE_SCOPE.json`](../LICENSE_SCOPE.json).
+is in [`LICENSE_SCOPE.json`](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/LICENSE_SCOPE.json).
 
 ## Current capture
 
@@ -41,13 +41,13 @@ Frame holds are edited for readability, so the GIF is not a timing benchmark.
 **Historical observation (0.1.3 capture):** native Safari 26.6.2 can leave body text selected after a
 title-only drag in the React Playground. The Chromium title scene does not
 establish a Safari fix. See [Handle and Acceptance](./user/09-handle-acceptance.md)
-and [current verification](./verification/0.1.3-local-validation.md).
+and [current verification](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.3-local-validation.md).
 
 현재 GIF는 슬롯 목록 복귀, 드래그 시작 영역, 허용·거부 CSS, 목록별 상태 갱신,
 하위 트리 이동을 실제 React·Chromium에서 촬영했습니다. 모든 어댑터·브라우저·터치
 기기를 대표하지 않으며 배포 완료를 의미하지 않습니다. Safari 제목 드래그 후
 본문 선택 잔류는 당시 관측 기록입니다. 0.1.7의 핸들 선택 억제 수정과 native 검증 범위는
-[현재 상태](./verification/0.1.7-local-validation.md)를 따릅니다. 선택 초기화와 스크롤 경계 장면은 이전 GIF에
+[현재 상태](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.7-local-validation.md)를 따릅니다. 선택 초기화와 스크롤 경계 장면은 이전 GIF에
 포함되었으며 현재 GIF에는 없습니다. 해당 동작은 `transitions`, `auto-scroll`에서
 직접 확인합니다.
 
@@ -86,6 +86,6 @@ bytes and raw frames are preserved in local output; they are not current proof.
    older npm tarball no longer contains the current documents; refresh the exact
    artifact before publication.
 
-Keep raw frames outside tracked source. The npm package excludes `docs/` and
-`example/`, so README image URLs use the repository's raw asset URLs. Local
+Keep raw frames outside tracked source. The npm package includes product guides but excludes
+`docs/assets/` and `example/`. The README uses raw GitHub image URLs. Local
 image updates become visible at those URLs only after the files reach `main`.

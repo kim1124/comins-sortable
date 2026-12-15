@@ -94,4 +94,4 @@ and its native coverage in the [handle guide](./user/09-handle-acceptance.md).
 
 ## 0.1.7 changes
 
-Custom feedback content is available through the render toggle in the drop-feedback-style example for all four adapters. Core owns hosts and cleanup. The retained-DOM Safari investigation is attributed to Inspector/Reader in the reproduced case; this does not certify every example or gesture mode. See [current changes and validation](./verification/0.1.7-local-validation.md).
+Custom feedback content is available through the render toggle in the drop-feedback-style example for all four adapters. Core owns hosts and cleanup. The retained-DOM Safari investigation is attributed to Inspector/Reader in the reproduced case; this does not certify every example or gesture mode. See [current changes and validation](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.7-local-validation.md).

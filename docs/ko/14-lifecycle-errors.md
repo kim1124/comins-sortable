@@ -74,7 +74,7 @@ animation, placeholder, rollback 상태를 모두 해제합니다.
 
 ## 장기 scope와 메모리 (0.1.7)
 
-완료된 세션의 상태 이력 누적을 제거하고 Core/Vanilla area disposer의 캡처 참조를 해제합니다. 동기 정리 오류 후에도 나머지 자원을 정리하며 중복 해제는 안전합니다. 소비자는 소유한 disposer와 사용자 렌더러 자원을 해제해야 합니다. Safari Inspector/Reader가 측정 중 DOM을 보유할 수 있으므로 힙 총량과 객체 소유·회수를 구분합니다. [Safari 조사와 한계](../verification/0.1.7-local-validation.md)를 참고합니다.
+완료된 세션의 상태 이력 누적을 제거하고 Core/Vanilla area disposer의 캡처 참조를 해제합니다. 동기 정리 오류 후에도 나머지 자원을 정리하며 중복 해제는 안전합니다. 소비자는 소유한 disposer와 사용자 렌더러 자원을 해제해야 합니다. Safari Inspector/Reader가 측정 중 DOM을 보유할 수 있으므로 힙 총량과 객체 소유·회수를 구분합니다. [Safari 조사와 한계](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.7-local-validation.md)를 참고합니다.
 
 ## 0.1.8 변경 사항
 
