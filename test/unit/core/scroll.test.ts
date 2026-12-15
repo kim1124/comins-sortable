@@ -112,3 +112,20 @@ for (const signal of ['pointercancel', 'escape', 'blur', 'unmount', 'destroy'] a
     assert.equal(fixture.platform.listenerCount(), 0);
   });
 }
+
+for (const notify of [false, true]) {
+  test(`scroll before release reevaluates accept once (notification=${notify})`, () => {
+    let allowed = true;
+    let calls = 0;
+    const fixture = scopeFixture({ onAcceptDone: () => { calls++; return allowed; } });
+    fixture.begin('todo', 0); fixture.move('done', 0);
+    const before = calls;
+    allowed = false;
+    Object.assign(fixture.platform.window, { scrollY: 10 });
+    if (notify) fixture.platform.dispatchWindow('scroll', { target: fixture.platform.document });
+    fixture.release(); fixture.platform.flushFrame();
+    assert.equal(calls - before, 1);
+    assert.equal(fixture.results[fixture.results.length - 1]?.reason, 'not-accepted');
+    assert.equal(fixture.placeholderCount(), 0);
+  });
+}

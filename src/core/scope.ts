@@ -123,6 +123,7 @@ type RejectionReason = 'disabled' | 'not-accepted' | 'nested-cycle';
 
 interface ActiveDrag {
   gridOffset: Point;
+  sourceDirection: ReturnType<typeof resolveDirection>;
   areaSnapshots: ReadonlyMap<ScopeArea, { elements: readonly Element[]; ids: readonly SortableId[] }>;
   sourceArea: ScopeArea;
   sourceElement: Element;
@@ -681,6 +682,7 @@ export function createSortableScopeInternal(
       registry,
       rectFor,
     );
+    if (active !== dragging) return;
     if (dragging.rejectionTarget !== null) {
       dragging.rejectionTarget.removeAttribute('data-comins-sortable-rejection');
     }
@@ -811,6 +813,7 @@ export function createSortableScopeInternal(
         session.activate(activeSession);
         active = {
           gridOffset: { x: 0, y: 0 },
+          sourceDirection: resolveDirection(area.options.direction, []),
           areaSnapshots,
           sourceArea: area,
           sourceElement,
@@ -845,6 +848,7 @@ export function createSortableScopeInternal(
       }
 
       const transferMode = area.options.pull(context);
+      if (destroyed || area.disposed || session.state.status !== 'pending') return false;
       if (
         transferMode !== false
         && transferMode !== 'move'
@@ -860,6 +864,11 @@ export function createSortableScopeInternal(
       geometry.clear();
       for (const candidate of areas.values()) candidate.animator.cancel(true);
       geometry.refreshAtActivation(allTargets());
+      const sourceDirection = resolveDirection(area.options.direction,
+        area.options.direction === 'auto' && elements.length - sourceElements.length < 2
+          ? elements.slice(0, 2).map((element, index) => ({ id: ids[index]!, rect: rectFor(element) }))
+          : [],
+      );
       const sourceRect = rectFor(sourceElement);
       const gridOffset = {
         x: sourceRect.left + sourceRect.width / 2 - activeSession.origin.clientX,
@@ -888,6 +897,7 @@ export function createSortableScopeInternal(
       }
       active = {
         gridOffset,
+        sourceDirection,
         areaSnapshots,
         sourceArea: area,
         sourceElement,
@@ -1579,7 +1589,9 @@ function locateDestination(
       } satisfies ItemGeometry,
     }));
     const geometries = itemGeometry.map((entry) => entry.geometry);
-    const direction = resolveDirection(area.options.direction, geometries);
+    const direction = area === dragging.sourceArea && geometries.length < 2
+      ? resolveDirection(area.options.direction === 'auto' ? dragging.sourceDirection : area.options.direction, geometries)
+      : resolveDirection(area.options.direction, geometries);
     // Grid feedback follows the grabbed card's center, independently of where
     // its handle was pressed. Area hits and swap targets still use the pointer.
     const point = direction === 'grid'

@@ -7,6 +7,7 @@ import {
   fakeElement,
   fakePlatform,
   hasCode,
+  pointer,
 } from '../helpers/core-fixtures.js';
 import {
   assertOriginalDom,
@@ -438,3 +439,63 @@ test('an old unregister cannot remove a replacement with the same area ID', () =
   replacement();
   fixture.scope.destroy();
 });
+
+for (const callback of ['pull', 'accept'] as const) for (const action of ['cancel', 'destroy'] as const) {
+  test(`${callback} ${action} cannot recreate drag markers`, () => {
+    const fixture = scopeFixture();
+    if (callback === 'pull') {
+      fixture.scope.updateArea('todo', { group: { name: 'tasks', pull: () => { fixture.scope[action](); return 'move'; } } });
+    } else {
+      fixture.scope.updateArea('done', { accept: () => { fixture.scope[action](); return false; } });
+    }
+    fixture.begin('todo', 0);
+    if (callback === 'accept') fixture.move('done', 0);
+    assert.equal(fixture.placeholderCount(), 0);
+    for (const element of fixture.elements()) {
+      for (const marker of ['dragging', 'over', 'rejection']) {
+        assert.equal(element.hasAttribute(`data-comins-sortable-${marker}`), false);
+      }
+    }
+    assert.equal(fixture.platform.frameCount(), 0);
+    assert.equal(fixture.results.length, callback === 'pull' ? 0 : 1);
+    if (action === 'cancel') {
+      fixture.scope.updateArea('todo', { group: 'tasks' });
+      fixture.scope.updateArea('done', { accept: () => true });
+      fixture.drop('todo', 0, 'done', 0); fixture.platform.flushFrame();
+      assert.equal(fixture.results[fixture.results.length - 1]?.reason, 'drop');
+    }
+  });
+}
+
+test('accept is not reevaluated for unchanged pointerup input', () => {
+  let allowed = true;
+  let calls = 0;
+  const fixture = scopeFixture({ onAcceptDone: () => { calls++; return allowed; } });
+  fixture.begin('todo', 0); fixture.move('done', 0);
+  const before = calls;
+  allowed = false;
+  fixture.release();
+  fixture.platform.flushFrame();
+  assert.equal(calls, before);
+  assert.equal(fixture.results[fixture.results.length - 1]?.reason, 'drop');
+});
+
+for (const horizontal of [true, false]) for (const cross of [5, 25]) {
+  test(`two items auto direction horizontal=${horizontal}, cross=${cross}`, () => {
+    const fixture = scopeFixture();
+    const first = fixture.item('todo', 0);
+    const second = fixture.item('todo', 1);
+    Object.assign(first, { rect: { left: 0, top: 0, right: 80, bottom: 40, width: 80, height: 40 } });
+    Object.assign(second, { rect: horizontal
+      ? { left: 100, top: 0, right: 180, bottom: 40, width: 80, height: 40 }
+      : { left: 0, top: 60, right: 80, bottom: 100, width: 80, height: 40 } });
+    fixture.begin('todo', 1);
+    fixture.platform.setHits([first, fixture.area('todo')]);
+    const input = pointer({ clientX: horizontal ? 5 : cross, clientY: horizontal ? cross : 5, target: first });
+    fixture.platform.dispatchDocument('pointermove', input); fixture.platform.flushFrame();
+    fixture.platform.dispatchDocument('pointerup', input); fixture.platform.flushFrame();
+    assert.deepEqual(fixture.ids('todo'), ['b', 'a']);
+    assert.equal(fixture.results[fixture.results.length - 1]?.reason, 'drop');
+    assert.equal(fixture.placeholderCount(), 0);
+  });
+}

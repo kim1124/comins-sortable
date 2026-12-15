@@ -150,7 +150,12 @@ export function createDomTransaction(registry: DomTransactionRegistry): DomTrans
     }
     for (const area of snapshot.areas) {
       const before = area.boundary?.parentNode === area.parent ? area.boundary : null;
-      for (const item of area.items) area.parent.insertBefore(item, before);
+      for (const item of area.items) {
+        // Only undo our moves; an owner removal or relocation remains authoritative.
+        if (snapshot.areas.some((candidate) => item.parentElement === candidate.parent)) {
+          area.parent.insertBefore(item, before);
+        }
+      }
     }
     snapshot = null;
     preparedCopy = null;

@@ -223,3 +223,34 @@ test('DOM copy rolls back immediately when the copy does not match its destinati
   transaction.rollback();
   assert.deepEqual(fixture.ids('done'), ['c']);
 });
+
+for (const removedId of ['a', 'b', 'c']) {
+  test(`rollback does not resurrect owner-removed ${removedId}`, () => {
+    const fixture = domFixture({ todo: ['a', 'b'], done: ['c'] });
+    const transaction = createDomTransaction(fixture.registry);
+    transaction.apply(transferChange('b', 'todo', 1, 'done', 1));
+    for (const area of Object.values(fixture.areas)) {
+      for (const item of Array.from(area.children)) {
+        if (item.getAttribute('data-sortable-id') === removedId) item.remove();
+      }
+    }
+    transaction.rollback();
+    assert.deepEqual(fixture.ids('todo'), ['a', 'b'].filter((id) => id !== removedId));
+    assert.deepEqual(fixture.ids('done'), ['c'].filter((id) => id !== removedId));
+  });
+}
+
+test('rollback preserves an owner addition and an item moved outside affected areas', () => {
+  const fixture = domFixture({ todo: ['a', 'b'], done: ['c'] });
+  const transaction = createDomTransaction(fixture.registry);
+  transaction.apply(transferChange('b', 'todo', 1, 'done', 1));
+  const outside = fakeElement('UL');
+  const moved = Array.from(fixture.areas.done!.children).find((item) => item.getAttribute('data-sortable-id') === 'c')!;
+  outside.appendChild(moved);
+  const added = fakeElement('LI', { attributes: { 'data-sortable-id': 'owner-added' } });
+  fixture.areas.todo!.appendChild(added);
+  transaction.rollback();
+  assert.deepEqual(fixture.ids('todo'), ['owner-added', 'a', 'b']);
+  assert.deepEqual(fixture.ids('done'), []);
+  assert.equal(moved.parentElement, outside);
+});

@@ -22,5 +22,9 @@ const Fixture = {
     return () => showRoot.value ? h(SortableRoot<Item>, { onBeforeDragStart: () => log('before'), onDragStart: () => log('start'), onDrag: () => log('drag'), onInsertDragArea: () => log('insert'), onChange, onAfterDrag }, { default: () => [h('div', { 'data-test-scroll': '' }, [h('section', { 'data-area-section': 'todo' }, [h('h2', 'Todo'), h('div', { role: 'list' }, [showTodo.value ? renderArea('todo', todo, (items) => { if (commitChanges.value) todo.value = [...items]; }, todoDirection.value, undefined, todoDisabled.value) : null])]), h('section', { 'data-area-section': 'done' }, [h('h2', 'Done'), h('div', { role: 'list' }, [showDone.value ? renderArea('done', done, (items) => { if (commitChanges.value) done.value = [...items]; }, doneDirection.value, () => !rejectDone.value, undefined, doneThreshold.value) : null])])]), h('button', { type: 'button', 'aria-label': 'Clear done', onClick: () => { done.value = []; } }, 'Clear done'), h('output', { 'data-test-events': '' }, events.value.join(','))] }) : null;
   },
 };
-const target = document.querySelector('#app'); if (target === null) throw new Error('Missing fixture root'); createApp(Fixture).mount(target);
+const target = document.querySelector('#app'); if (target === null) throw new Error('Missing fixture root'); const app = createApp(Fixture);
+if (new URLSearchParams(location.search).has('error-handler')) {
+  app.config.errorHandler = () => { target.setAttribute('data-vue-error-handled', ''); };
+}
+app.mount(target);
 window.__sortableFixture = { state: () => state(), controls }; Object.defineProperty(window.__sortableFixture, 'controls', { get: () => controls });

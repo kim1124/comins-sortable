@@ -114,19 +114,20 @@ function edgeVelocity(coordinate: number, start: number, end: number): number {
   if (coordinate < start || coordinate > end || end <= start) {
     return 0;
   }
+  const edgeDistance = Math.min(EDGE_DISTANCE, (end - start) / 2);
   const startDistance = coordinate - start;
-  if (startDistance < EDGE_DISTANCE) {
-    return -scaledVelocity(startDistance);
+  if (startDistance < edgeDistance) {
+    return -scaledVelocity(startDistance, edgeDistance);
   }
   const endDistance = end - coordinate;
-  if (endDistance < EDGE_DISTANCE) {
-    return scaledVelocity(endDistance);
+  if (endDistance < edgeDistance) {
+    return scaledVelocity(endDistance, edgeDistance);
   }
   return 0;
 }
 
-function scaledVelocity(distance: number): number {
-  return Math.max(1, Math.round(MAX_VELOCITY * (1 - distance / EDGE_DISTANCE)));
+function scaledVelocity(distance: number, edgeDistance: number): number {
+  return Math.max(1, Math.round(MAX_VELOCITY * (1 - distance / edgeDistance)));
 }
 
 function availableVelocity(

@@ -29,19 +29,22 @@ function ids(areaId: string): string[] {
 function sortableArea(areaId: string): HTMLElement | null { return document.querySelector(`[data-comins-sortable-area="${areaId}"]`); }
 function log(value: string): void { events.push(value); document.querySelector<HTMLOutputElement>('[data-test-events]')!.value = events.join(','); }
 function record(change: SortableChange): void {
+  document.querySelector('[data-test-events]')?.setAttribute('data-test-swap-id', String(change.operation === 'swap' ? change.swapItemId : ''));
   lastOperation = { operation: change.operation, sourceAreaId: change.source.areaId, destinationAreaId: change.destination.areaId, itemId: String(change.itemId), destinationIndex: change.destination.index };
 }
 function result(result: AfterDragResult): void { log(`after:${result.status}:${result.reason}`); }
-function card(id: string): HTMLDivElement { const element = document.createElement('div'); element.className = 'fixture-item'; element.tabIndex = 0; element.setAttribute('role', 'listitem'); element.setAttribute('data-sortable-id', id); element.setAttribute('aria-label', `Item ${id}`); element.setAttribute('aria-selected', 'false'); element.textContent = id; return element; }
+function card(id: string): HTMLElement { const element = document.createElement(parameters.has('table-items') ? 'tr' : 'div'); element.className = 'fixture-item'; element.tabIndex = 0; element.setAttribute('role', 'listitem'); element.setAttribute('data-sortable-id', id); element.setAttribute('aria-label', `Item ${id}`); element.setAttribute('aria-selected', 'false'); element.textContent = id; return element; }
 function section(id: string, title: string, values: string[]): HTMLElement {
   const sectionElement = document.createElement('section'); sectionElement.setAttribute('data-area-section', id);
   const heading = document.createElement('h2'); heading.textContent = title;
-  const area = document.createElement('div'); area.setAttribute('data-test-area', id); area.setAttribute('role', 'list');
+  const area = document.createElement(parameters.has('table-items') ? 'tbody' : 'div'); area.setAttribute('data-test-area', id); area.setAttribute('role', 'list');
   for (const value of values) area.append(card(value));
   if (parameters.has('slots')) {
     const footer = document.createElement('footer'); footer.textContent = 'Footer'; footer.setAttribute('data-test-footer', id); area.append(footer);
   }
-  sectionElement.append(heading, area); return sectionElement;
+  if (parameters.has('table-items')) { const table = document.createElement('table'); table.append(area); sectionElement.append(heading, table); }
+  else sectionElement.append(heading, area);
+  return sectionElement;
 }
 function mount(): void {
   sortable?.destroy(); events = []; lastOperation = null; rejectDone = false; throwOnChange = false; unregisterDone = null;
@@ -52,12 +55,14 @@ function mount(): void {
   const output = document.createElement('output'); output.setAttribute('data-test-events', ''); app.append(scroll, clear, output);
   const todo = document.querySelector('[data-test-area="todo"]')!; const done = document.querySelector('[data-test-area="done"]')!;
   sortable = createSortable(todo, {
-    areaId: 'todo', group: copyItems ? { name: 'fixture', pull: 'copy' } : 'fixture', item: itemSelector, autoScroll: true,
+    areaId: 'todo', group: parameters.has('cancel-pull') ? { name: 'fixture', pull: () => { sortable?.cancel(); return 'move'; } } : copyItems ? { name: 'fixture', pull: 'copy' } : 'fixture', item: itemSelector, autoScroll: true,
+    direction: parameters.has('grid') ? 'grid' : 'auto',
     swap: parameters.has('swap'),
     multiDrag: parameters.has('selection-lifecycle'),
     selectedClass: 'selection-before',
     copyElement: copyItems ? (source) => {
       const copy = source.cloneNode(true) as Element;
+      for (const radio of copy.querySelectorAll('input[type=radio]')) radio.removeAttribute('name');
       copy.setAttribute('data-sortable-id', `${source.getAttribute('data-sortable-id')}-copy`);
       if (parameters.has('invalid-copy')) copy.classList.remove('fixture-item');
       return copy;
@@ -65,11 +70,11 @@ function mount(): void {
     onError: copyItems ? () => log('error') : undefined,
     onBeforeDragStart: () => { log('before'); }, onDragStart: (context) => {
       log('start');
-      if (copyItems) log(`source:${context.source.areaId}:${context.itemId}`);
+      if (copyItems || parameters.has('table-items')) log(`source:${context.source.areaId}:${context.itemId}`);
     }, onDrag: () => log('drag'), onInsertDragArea: () => log('insert'),
-    onChange: (change) => { record(change); log('change'); if (throwOnChange) throw new Error('fixture change error'); }, onAfterDrag: result,
+    onChange: (change) => { record(change); log('change'); if (parameters.has('move-on-change')) { const outside = document.createElement('aside'); outside.setAttribute('data-owner-area', ''); app.append(outside); const source = document.querySelector('[data-sortable-id="b"]'); if (source !== null) outside.append(source); throw new Error('fixture relocation'); } if (parameters.has('delete-on-change')) { document.querySelector('[data-sortable-id="b"]')?.remove(); throw new Error('fixture deletion'); } if (throwOnChange) throw new Error('fixture change error'); }, onAfterDrag: result,
   });
-  unregisterDone = sortable.registerArea(done, { areaId: 'done', parent: nestedParent, group: 'fixture', item: itemSelector, autoScroll: true, accept: () => !rejectDone });
+  unregisterDone = sortable.registerArea(done, { areaId: 'done', parent: nestedParent, group: 'fixture', item: itemSelector, autoScroll: true, accept: () => { if (parameters.has('cancel-accept')) sortable?.cancel(); return !rejectDone; } });
   if (parameters.has('selection-lifecycle')) {
     const updateSelection = document.createElement('button');
     updateSelection.textContent = 'Update selected class';

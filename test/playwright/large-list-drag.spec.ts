@@ -81,7 +81,7 @@ for (const adapter of ['react', 'vue', 'svelte'] as const) {
       expect((await fixtureState(page)).events).toContain('after:cancelled:escape');
 
       const times = frames.map(({ ms }) => ms).sort((a, b) => a - b);
-      measurements.push({ count, medianMs: times[Math.floor(times.length / 2)], maxListReads: Math.max(...frames.map((frame) => frame.listReads)) });
+      measurements.push({ count, medianMs: times[Math.floor(times.length / 2)], p95Ms: times[Math.ceil(times.length * 0.95) - 1], maxListReads: Math.max(...frames.map((frame) => frame.listReads)) });
     }
     await testInfo.attach('movement-frames', { body: JSON.stringify(measurements), contentType: 'application/json' });
     for (const row of measurements) {
