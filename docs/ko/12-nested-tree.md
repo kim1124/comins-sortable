@@ -61,7 +61,7 @@ destination setter가 하나의 영역 간 이동을 순서대로 반영하더�
 
 프레임워크 Root의 한 change를 tree 전체 transaction으로 반영할 때 `applyChange`를
 사용합니다. 알 수 없는 area, node·area ID 중복 또는 cycle은 입력을 변경하지 않고
-실패합니다.
+실패합니다. 순환 이동을 적용하면 코드가 `INVALID_OPTION`인 `SortableError`가 발생합니다.
 
 ## Playground 예제의 차이
 
@@ -82,7 +82,8 @@ destination setter가 하나의 영역 간 이동을 순서대로 반영하더�
 이 화면에서 부모를 드래그하면 내부의 자식 영역도 함께 움직이며 자기 하위 영역은
 드롭 대상이 되지 않습니다. 따라서 Research를 자신의 Review 영역으로 옮기는
 조작으로 명시적인 순환 거부 표시를 확인하는 예제는 아닙니다. Core는 `parent` 관계상
-자기 하위인 영역을 실제 드롭 대상으로 인식하면 `nested-cycle`로 거부합니다.
+자기 하위인 영역을 드롭 대상으로 인식하면 `nested-cycle`로 거부합니다.
+직접 가리킨 영역과 삽입 임계값 안에 들어온 빈 영역에 모두 적용됩니다.
 이 거부 사유를 관찰하려면 논리적인 하위 영역이 드래그 중에도 별도로 노출되어 있어야 합니다.
 
 React·Vue·Svelte의 목록별 상태 제어와 하위 트리 이동은 모두 제어형이며 같은 Core 정렬 엔진을

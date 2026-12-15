@@ -61,7 +61,8 @@ source and destination setters apply one cross-area move sequentially.
 
 Use `applyChange` when one framework Root change should be folded into the
 whole tree transaction. Unknown areas, duplicate node or area IDs, and cycles
-fail without mutating the input.
+fail without mutating the input. Cyclic area updates throw
+`SortableError` with code `INVALID_OPTION`.
 
 ## What the Playground examples demonstrate
 
@@ -82,8 +83,9 @@ fail without mutating the input.
 In this display, dragging a parent carries its child areas with it, so its own
 descendant areas are not drop targets. Moving Research toward its own Review
 area therefore does not demonstrate explicit cycle-rejection feedback. Core
-rejects a hit-tested destination with `nested-cycle` when its `parent` chain
-makes it a descendant of the dragged item. Observing that rejection requires a
+rejects a destination with `nested-cycle` when its `parent` chain makes it a
+descendant of the dragged item. This includes direct hits and empty areas
+within their insertion threshold. Observing that rejection requires a
 logical descendant area that remains separately exposed during the drag.
 
 In React, Vue, and Svelte, per-list state control and subtree movement are both controlled and use the

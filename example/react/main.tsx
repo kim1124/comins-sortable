@@ -7,7 +7,8 @@ import type { AfterDragResult, FrameworkSortableChange } from '../../src/core.js
 type Item = { id: string };
 const nestedParent = new URLSearchParams(location.search).has('nested-parent')
   ? { areaId: 'todo', itemId: 'a' } : undefined;
-const initial = { todo: [{ id: 'a' }, { id: 'b' }], done: [{ id: 'c' }, { id: 'd' }] };
+const itemCount = Number(new URLSearchParams(location.search).get('items') ?? '2');
+const initial = { todo: [{ id: 'a' }, { id: 'b' }, ...Array.from({ length: itemCount - 2 }, (_, i) => ({ id: `extra-${i}` }))], done: [{ id: 'c' }, { id: 'd' }] };
 let controls: Record<string, () => void> = {};
 let inspect = () => ({ areas: { todo: [] as string[], done: [] as string[] }, events: [] as string[], lastOperation: null as { operation: string; sourceAreaId: string; destinationAreaId: string; itemId: string; destinationIndex: number } | null, resources: { activeSessions: 0, placeholders: 0 } });
 

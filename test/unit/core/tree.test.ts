@@ -158,3 +158,47 @@ test('tree rejects unknown areas and duplicate node or area IDs', () => {
     hasCode('DUPLICATE_AREA_ID'),
   );
 });
+
+test('tree rejects moving a node into its own empty descendants without losing nodes', () => {
+  const parent = node('a', [node('child')]);
+  const sibling = node('b');
+  const tree = [parent, sibling];
+
+  for (const destination of ['tree-children-a', 'tree-children-child']) {
+    const change: FrameworkSortableChange<Node> = {
+      operation: 'transfer',
+      itemId: 'a',
+      source: { areaId: 'tree-root', index: 0 },
+      destination: { areaId: destination, index: 0 },
+      orders: [],
+      updates: [
+        { areaId: 'tree-root', items: [sibling] },
+        { areaId: destination, items: destination === 'tree-children-a' ? [parent, ...parent.children] : [parent] },
+      ],
+    };
+    assert.throws(() => model.applyChange(tree, change), hasCode('INVALID_OPTION'));
+    assert.equal(model.getAreas(tree).flatMap((area) => area.items).length, 3);
+  }
+  assert.throws(() => model.updateArea(tree, 'tree-children-child', [parent]), hasCode('INVALID_OPTION'));
+});
+
+test('tree rejects a cycle formed by two moves disconnected from the root', () => {
+  const first = node('a');
+  const second = node('b');
+  const tree = [first, second];
+  const change: FrameworkSortableChange<Node> = {
+    operation: 'swap',
+    itemId: 'a',
+    swapItemId: 'b',
+    source: { areaId: 'tree-root', index: 0 },
+    destination: { areaId: 'tree-children-b', index: 0 },
+    orders: [],
+    updates: [
+      { areaId: 'tree-root', items: [] },
+      { areaId: 'tree-children-a', items: [second] },
+      { areaId: 'tree-children-b', items: [first] },
+    ],
+  };
+  assert.throws(() => model.applyChange(tree, change), hasCode('INVALID_OPTION'));
+  assert.deepEqual(model.getAreas(tree)[0]?.items, [first, second]);
+});

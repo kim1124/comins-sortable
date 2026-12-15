@@ -1,4 +1,5 @@
 import { SortableError } from './errors.js';
+import { itemIdReaderForPass } from './item-id-reader.js';
 import type { DragContext, SortableDirection, SortableId } from './model.js';
 
 export interface RegisteredArea {
@@ -127,10 +128,11 @@ export class AreaRegistry {
         element.parentElement === area.element
         && !element.hasAttribute('data-comins-sortable-placeholder')
       ));
+    const readItemId = itemIdReaderForPass(area);
     const ids: SortableId[] = [];
 
     for (const element of elements) {
-      const itemId = area.getItemId(element);
+      const itemId = readItemId(element);
       if (itemId === undefined || itemId === null) {
         throw new SortableError('MISSING_ITEM_ID');
       }

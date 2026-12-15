@@ -13,7 +13,7 @@ import type {
   SortableDragOverlayOptions,
 } from '../core/model.js';
 import type { FrameworkAreaBinding } from '../framework/bindings.js';
-import { resolveItemId } from '../framework/item-key.js';
+import { createPositionalItemIdReader, resolveItemId } from '../framework/item-key.js';
 import type { ReactSortableController } from './context.js';
 
 export interface ReactAreaLifecycleProps<T> {
@@ -59,6 +59,7 @@ export function createReactAreaLifecycle<T>(options: {
   let ownsController = false;
   let unregister: (() => void) | null = null;
   let registeredOptions: SortableAreaOptions | null = null;
+  const readItemId = itemIdForElement(() => element, () => props);
 
   const ensureController = (): ReactSortableController<T> => {
     if (controller !== null) {
@@ -83,7 +84,7 @@ export function createReactAreaLifecycle<T>(options: {
       return;
     }
     const binding = createBinding(() => props, () => element);
-    const nextOptions = areaOptions(props, itemIdForElement(() => element, () => props));
+    const nextOptions = areaOptions(props, readItemId);
     unregister = ensureController().registerArea(element, binding, nextOptions);
     registeredOptions = nextOptions;
   };
@@ -98,7 +99,7 @@ export function createReactAreaLifecycle<T>(options: {
         register();
         return;
       }
-      const nextOptions = areaOptions(props, itemIdForElement(() => element, () => props));
+      const nextOptions = areaOptions(props, readItemId);
       if (unregister !== null && registeredOptions !== null) {
         if (!sameOptions(registeredOptions, nextOptions)) {
           ensureController().updateArea(props.areaId, nextOptions);
@@ -147,9 +148,7 @@ function createBinding<T>(
     getElement,
     getItemElements: () => {
       const area = getElement();
-      return area === null ? [] : Array.from(area.children).filter(
-        (child) => child.hasAttribute('data-comins-sortable-item'),
-      );
+      return area === null ? [] : sortableChildren(area);
     },
     copyItem: (context) => {
       const current = getProps();
@@ -166,25 +165,13 @@ export function itemIdForElement<T>(
   getArea: () => HTMLElement | null,
   getProps: () => ReactAreaLifecycleProps<T>,
 ): (element: Element) => SortableId {
-  return (element) => {
-    const area = getArea();
-    const props = getProps();
-    if (area === null || element.parentElement !== area) {
-      throw new SortableError('INVALID_ELEMENT');
-    }
-    const directChildren = Array.from(area.children).filter(
-      (child) => child.hasAttribute('data-comins-sortable-item'),
-    );
-    if (directChildren.length !== props.items.length) {
-      throw new SortableError('INVALID_ELEMENT');
-    }
-    const index = directChildren.indexOf(element);
-    const item = props.items[index];
-    if (index < 0 || item === undefined) {
-      throw new SortableError('INVALID_ELEMENT');
-    }
-    return resolveItemId(item, props.itemKey);
-  };
+  return createPositionalItemIdReader(getArea, sortableChildren, getProps);
+}
+
+function sortableChildren(area: HTMLElement): Element[] {
+  return Array.from(area.children).filter(
+    (child) => child.hasAttribute('data-comins-sortable-item'),
+  );
 }
 
 function areaOptions<T>(

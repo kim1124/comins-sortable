@@ -7,7 +7,8 @@
   type Item = { id: string };
   const nestedParent = new URLSearchParams(location.search).has('nested-parent')
     ? { areaId: 'todo', itemId: 'a' } : undefined;
-  let todo: Item[] = [{ id: 'a' }, { id: 'b' }];
+  const itemCount = Number(new URLSearchParams(location.search).get('items') ?? '2');
+  let todo: Item[] = [{ id: 'a' }, { id: 'b' }, ...Array.from({ length: itemCount - 2 }, (_, i) => ({ id: `extra-${i}` }))];
   let done: Item[] = [{ id: 'c' }, { id: 'd' }];
   const eventLog: string[] = [];
   let rejectDone = false;

@@ -5,6 +5,8 @@ All notable behavior and public API changes to this project are recorded here.
 ## Unreleased
 
 - Re-record the README Playground GIF with 0.1.7. Runtime and public APIs are unchanged.
+- Improve drag performance for large lists in React, Vue, and Svelte.
+- Respect the drop threshold for empty areas and reject cyclic moves in Tree.
 
 ## 0.1.7 - 2026-10-25
 
