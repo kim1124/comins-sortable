@@ -74,7 +74,7 @@ four adapters; it does not add a new after-drag reason or lifecycle callback.
 
 ## Long-lived scopes and memory (0.1.7)
 
-Completed sessions no longer accumulate a state history; disposed Core/Vanilla area handles release their captured references. Cleanup continues after synchronous errors and remains idempotent. Call every owned disposer and release resources created by custom renderers. Safari Inspector/Reader can retain DOM during profiling; object ownership and recovery must be checked separately from heap totals. See [Safari findings and limits](../verification/0.1.7-local-validation.md).
+Completed sessions no longer accumulate a state history; disposed Core/Vanilla area handles release their captured references. Cleanup continues after synchronous errors and remains idempotent. Call every owned disposer and release resources created by custom renderers. Safari Inspector/Reader can retain DOM during profiling; object ownership and recovery must be checked separately from heap totals. See [Safari findings and limits](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.7-local-validation.md).
 
 ## Changes in 0.1.8
 

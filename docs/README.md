@@ -28,7 +28,7 @@ repository Playground to try multi-drag, thresholds, grid, and swap.
 사용자 가이드는 Comins Sortable의 공개 API 사용법을 설명합니다.
 저장소 Playground에서 다중 드래그, threshold, grid, swap을 확인할 수 있습니다.
 
-See [versioning and documentation automation](./verification/release-docs.md) for future releases.
+See [versioning and documentation automation](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/release-docs.md) for future releases.
 
 ## User guides
 
@@ -97,29 +97,29 @@ the open issue and the default dedicated-handle mode.
 
 ## Verification records
 
-- [0.1.7 staging completion and current registry status](./verification/0.1.7-local-validation.md)
-- [0.1.7 staging work stop and documentation record](../reports/2026-10-25-0.1.7-staging-stop.md)
+- [0.1.7 staging completion and current registry status](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.7-local-validation.md)
+- [0.1.7 staging work stop and documentation record](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/reports/2026-10-25-0.1.7-staging-stop.md)
 
-- [0.1.6 candidate changes and local validation](./verification/0.1.6-local-validation.md)
-- [0.1.6 grid correction and current verification](../reports/2026-10-12-0.1.6-grid-collision.md)
-- [0.1.6 earlier feedback follow-up and verification](../reports/2026-10-12-0.1.6-feedback-relocation.md)
-- [0.1.6 open PR snapshot](./verification/0.1.6-pr-status.md)
-- [0.1.6 initial implementation and earlier measurements](../reports/2026-10-12-0.1.6-implementation.md)
+- [0.1.6 candidate changes and local validation](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.6-local-validation.md)
+- [0.1.6 grid correction and current verification](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/reports/2026-10-12-0.1.6-grid-collision.md)
+- [0.1.6 earlier feedback follow-up and verification](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/reports/2026-10-12-0.1.6-feedback-relocation.md)
+- [0.1.6 open PR snapshot](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.6-pr-status.md)
+- [0.1.6 initial implementation and earlier measurements](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/reports/2026-10-12-0.1.6-implementation.md)
 
-- [0.1.5 publication and post-publication verification](../reports/2026-10-04-0.1.5-publication.md)
-- [0.1.5 release preparation](../reports/2026-10-04-0.1.5-release-preparation.md)
+- [0.1.5 publication and post-publication verification](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/reports/2026-10-04-0.1.5-publication.md)
+- [0.1.5 release preparation](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/reports/2026-10-04-0.1.5-release-preparation.md)
 
-- [0.1.4 publication and post-publication verification](../reports/2026-10-02-0.1.4-publication.md)
-- [0.1.4 release preparation and current verification scope](../reports/2026-10-02-0.1.4-release-preparation.md)
-- [2026-10-02 drag consistency fixes and regression evidence](../reports/2026-10-02-drag-consistency-fixes.md)
-- [0.1.3 publication and post-publication verification](../reports/2026-09-22-0.1.3-publication.md)
-- [Pre-publication artifact and native Safari finding](../reports/2026-09-22-final-artifact-safari-validation.md)
+- [0.1.4 publication and post-publication verification](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/reports/2026-10-02-0.1.4-publication.md)
+- [0.1.4 release preparation and current verification scope](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/reports/2026-10-02-0.1.4-release-preparation.md)
+- [2026-10-02 drag consistency fixes and regression evidence](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/reports/2026-10-02-drag-consistency-fixes.md)
+- [0.1.3 publication and post-publication verification](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/reports/2026-09-22-0.1.3-publication.md)
+- [Pre-publication artifact and native Safari finding](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/reports/2026-09-22-final-artifact-safari-validation.md)
 
-- [0.1.3 local validation after the Playground reset and feedback fixes](./verification/0.1.3-local-validation.md)
-- [0.1.3 earlier artifact and native Safari preparation record](../reports/2026-09-14-0.1.3-preparation.md)
-- [0.1.2 runtime, browser evidence, and publication checks](./verification/0.1.2-release-candidate.md)
-- [0.1.2 performance and memory verification](./verification/0.1.2-performance.md)
-- [0.1.2 test gap audit](./verification/0.1.2-test-gap-audit.md)
+- [0.1.3 local validation after the Playground reset and feedback fixes](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.3-local-validation.md)
+- [0.1.3 earlier artifact and native Safari preparation record](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/reports/2026-09-14-0.1.3-preparation.md)
+- [0.1.2 runtime, browser evidence, and publication checks](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.2-release-candidate.md)
+- [0.1.2 performance and memory verification](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.2-performance.md)
+- [0.1.2 test gap audit](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.2-test-gap-audit.md)
 - [Playground GIF source and capture details](./playground-preview.md)
 
 Version 0.1.5 was published on 2026-10-04.
@@ -163,6 +163,6 @@ these examples in a documentation site. DOC 사이트에서 참조할 때는 위
 
 ## Development verification
 
-[Clean-checkout and direct-interaction verification workflow](./verification/workflow.md)
+[Clean-checkout and direct-interaction verification workflow](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/workflow.md)
 
-[Large-list performance and resource checks](./verification/next-quality-performance.md)
+[Large-list performance and resource checks](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/next-quality-performance.md)

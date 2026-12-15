@@ -85,14 +85,14 @@ content are protected. A `contenteditable="false"` descendant is not excluded
 solely because its parent is editable. A custom `ignore` replaces the default
 exclusions, and an explicit matching `handle` still takes precedence.
 
-**0.1.7 update:** Core suppresses `selectstart` during an accepted explicit mouse-handle attempt, including the pending activation threshold. Existing selection ranges and ordinary body selection are preserved. The following Safari observation is historical; native title-only coverage remains separate from this fix. See [0.1.7 evidence](../verification/0.1.7-local-validation.md).
+**0.1.7 update:** Core suppresses `selectstart` during an accepted explicit mouse-handle attempt, including the pending activation threshold. Existing selection ranges and ordinary body selection are preserved. The following Safari observation is historical; native title-only coverage remains separate from this fix. See [0.1.7 evidence](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.7-local-validation.md).
 
 **Known Safari limitation (2026-09-22):** In native Safari 26.6.2, the React
 Playground title-only mode can leave body text selected after reordering. It
 reproduces from a fresh page and is not fixed by switching back to handle mode.
 Dedicated handle mode remains the recommended example for selectable body
 text. Whole-card mode intentionally uses body drags for sorting. See the
-[reproduction and verification scope](../../reports/2026-09-22-final-artifact-safari-validation.md).
+[reproduction and verification scope](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/reports/2026-09-22-final-artifact-safari-validation.md).
 This observation does not establish the same failure in every adapter or browser.
 
 A handle confines pointer activation; a labelled button does not add keyboard

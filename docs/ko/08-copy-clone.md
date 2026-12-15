@@ -79,7 +79,7 @@ scale이 다르면 preview 부모의 좌표 기준에 맞춰 크기를 보정하
 단일 축소·body/source 중첩 축소 검사에서 표시 크기, 원본 유지, 새 ID 생성,
 최종 순서와 드래그 표시 정리를 확인했습니다. 테이블 태그 검사는 fixture이며
 공개 테이블 예제가 추가된 것은 아닙니다. [피드백 좌표](./13-placeholder.md)와
-[현재 검증 결과](../verification/0.1.6-local-validation.md)를 참고합니다.
+[현재 검증 결과](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.6-local-validation.md)를 참고합니다.
 
 ## 0.1.8 라디오 미리보기
 

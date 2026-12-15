@@ -93,7 +93,7 @@ transform 기준점이 바뀌면 같은 프레임에서 다시 보정합니다. 
 않도록 preview만 보정합니다. 조상의 overflow·paint clipping은 소비자 CSS를
 따르며, 비선형 3D perspective와 드래그 도중 변경되는 transform은 이번 검증
 범위 밖입니다. 실제 검사·직접 조작과 잔여 릴리즈 단계는
-[0.1.6 검증 기록](../verification/0.1.6-local-validation.md)을 참고합니다.
+[0.1.6 검증 기록](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.6-local-validation.md)을 참고합니다.
 
 ## 사용자 콘텐츠 렌더링
 
@@ -139,4 +139,4 @@ copy 원본은 표시합니다. 임시 표시는 `inert`, `aria-hidden`, `pointe
 Playground의 **드롭 피드백 스타일 → 사용자 콘텐츠 렌더링**에서 네 어댑터를
 확인할 수 있습니다. 기본 CSS 스타일 변경만 필요하면 기존 class/preset으로 충분합니다.
 
-렌더러 옵션은 0.1.7에 추가됐습니다. 드래그 중 transform 변경은 알려진 제한입니다. [0.1.7 상태](../verification/0.1.7-local-validation.md)를 참고합니다.
+렌더러 옵션은 0.1.7에 추가됐습니다. 드래그 중 transform 변경은 알려진 제한입니다. [0.1.7 상태](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.7-local-validation.md)를 참고합니다.
