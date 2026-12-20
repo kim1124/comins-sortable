@@ -79,7 +79,8 @@ export function HandleExample() {
 
 특정 하위 요소에서 드래그를 시작하지 않으려면 `data-comins-sortable-ignore` 속성을
 붙입니다. `ignore` 선택자를 지정하면 기본 제외 규칙 전체를 대체하므로, 이 속성도 계속
-쓰려면 선택자에 `[data-comins-sortable-ignore]`를 포함합니다.
+쓰려면 선택자에 `[data-comins-sortable-ignore]`를 포함합니다. `handle`과 일치하는 요소와
+그 하위 요소는 이 속성이 있어도 제외되지 않습니다.
 
 0.1.4의 기본 제외 판정은 실제 편집 가능 상태를 사용합니다.
 `contenteditable=""`, `"true"`, `"plaintext-only"` 및 상속된 편집 영역을

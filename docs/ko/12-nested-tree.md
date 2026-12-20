@@ -14,6 +14,7 @@ descendant로 이동하는 cycle을 collision 단계에서 거부합니다.
 
 ```ts
 import { createSortableTree } from 'comins-sortable/core';
+import type { FrameworkSortableChange } from 'comins-sortable/core';
 
 export type Node = {
   id: string;
@@ -49,26 +50,47 @@ export function updateTreeArea(
 ) {
   return tree.updateArea(nodes, areaId, nextItems);
 }
+
+export function applyTreeChange(
+  nodes: readonly Node[],
+  change: FrameworkSortableChange<Node>,
+) {
+  return tree.applyChange(nodes, change);
+}
 ```
 
 `getTreeAreas(nodes)`의 각 결과를 프레임워크 Area로 렌더합니다. 결과의 `areaId`,
-`items`, 선택형 `parent`를 그대로 전달하고 `updateTreeArea`가 반환한 값으로 전체
-tree 상태를 교체합니다.
+`items`, 선택형 `parent`를 그대로 전달합니다.
 
-`updateArea`는 선택한 area의 직계 item만 교체합니다. 프레임워크의 source와
-destination setter가 하나의 영역 간 이동을 순서대로 반영하더라도 기존 node는 현재
-하위 collection을 유지합니다. 순서대로 호출할 때는 이전 렌더의 값이 아니라 직전 갱신
-결과를 넘겨야 합니다. React에서는
+하나의 tree가 여러 area를 관리하면 같은 area 안의 재정렬을 포함한 모든 드롭 변경을
+예제의 `applyTreeChange`로 한 번에 반영합니다.
+
+- React는 `SortableRoot`의 `onChange`, Vue는 `SortableRoot`의 `@change`, Svelte는 공유
+  scope의 `onChange`에서 호출합니다.
+- React와 Svelte의 `onItemsChange`에서는 tree를 바꾸지 않습니다. Vue Area에는
+  `v-model` 대신 `:model-value`만 전달합니다.
+- 어댑터는 영역별 setter로 이전 값을 복원하므로 이 방식에서는 앱이 직접 복원합니다.
+  변경을 반영하기 직전의 tree와 반영한 tree를 함께 보관합니다. `onAfterDrag`의 `status`가
+  `dropped`가 아니고 현재 tree가 반영한 tree와 같으면 직전 tree로 되돌립니다. 그 사이
+  tree가 다른 이유로 바뀌었다면 덮어쓰지 말고 이동한 부분만 되돌립니다. 결과를 처리한
+  뒤에는 보관한 값을 비웁니다.
+- 실패할 수 있는 계산은 상태를 반영하기 전에 마칩니다. Vue는 `@change`에서 발생한
+  오류를 직접 처리할 수 있어, 상태를 반영한 뒤 오류가 나도 `dropped`로 끝날 수 있습니다.
+
+`updateArea`는 한 area의 직계 item을 드롭과 별개로 바꿀 때 사용합니다. 이전 렌더의 값이
+아니라 최신 tree를 넘깁니다. 이미 tree에 있는 node는 넘긴 값과 관계없이 현재 하위
+collection을 유지합니다. React에서는
 `setNodes((current) => updateTreeArea(current, areaId, nextItems))`처럼 작성합니다.
-`updateArea`는 호출할 때마다 트리 전체의 중복 ID를 검사하므로, 이전 값을 넘기면
-`DUPLICATE_ITEM_ID`로 실패합니다.
 
-영역 간 이동을 한 번에 반영하려면 `applyChange`를 사용합니다. 영역별 setter에서
-`updateArea`를 쓰면 이동을 되돌릴 때 source를 먼저 복원하므로, 같은 중복 검사에 걸려
-원래 상태로 돌아가지 못할 수 있습니다.
+영역 간 이동을 source와 destination의 `updateArea` 호출로 나누면 다음 문제가 생길 수
+있습니다.
 
-프레임워크 Root의 한 change를 tree 전체 transaction으로 반영할 때 `applyChange`를
-사용합니다. 알 수 없는 area, node·area ID 중복 또는 cycle은 입력을 변경하지 않고
+- 이동한 item이 오래된 하위 collection을 담고 있으면 그 값이 tree에 다시 들어갑니다.
+- source에 같은 ID가 남은 tree에 destination을 갱신하면 `DUPLICATE_ITEM_ID`로 실패합니다.
+- 이동을 되돌릴 때 source를 먼저 복원하므로 같은 오류가 나서 원래 상태로 돌아가지 못할
+  수 있습니다.
+
+알 수 없는 area, node·area ID 중복 또는 cycle은 입력을 변경하지 않고
 실패합니다. 순환 이동을 적용하면 코드가 `INVALID_OPTION`인 `SortableError`가 발생합니다.
 
 ## Playground 예제의 차이
