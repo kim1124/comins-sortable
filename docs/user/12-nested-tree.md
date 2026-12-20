@@ -91,8 +91,11 @@ destination can cause these problems:
 - If the moved item carries stale descendants, they return to the tree.
 - Updating the destination while the source still holds the same ID fails with
   `DUPLICATE_ITEM_ID`.
-- A rollback restores the source first, so the same error can prevent the tree
-  from returning to its original state.
+- Through 0.1.8, a rollback restored the source first. The same error occurred and
+  the moved item could disappear from the tree. Later versions restore the
+  destination first.
+- If the application changed those areas, their parents, or the moved item's
+  descendants before the rollback, that change or the moved item can be lost.
 
 Unknown areas, duplicate node or area IDs, and cycles
 fail without mutating the input. Cyclic area updates throw

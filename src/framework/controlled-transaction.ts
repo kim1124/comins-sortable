@@ -63,7 +63,9 @@ export class ControlledTransaction<T> implements ControlledTransaction<T> {
       ...change,
       updates,
     };
-    this.originals = snapshots;
+    // Undo a transfer destination-first: areas backed by one tree must not hold
+    // the moved items twice while they are being restored.
+    this.originals = change.operation === 'transfer' ? [...snapshots].reverse() : snapshots;
 
     try {
       for (const update of updates) {

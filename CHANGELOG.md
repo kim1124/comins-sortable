@@ -2,6 +2,21 @@
 
 All notable behavior and public API changes to this project are recorded here.
 
+## Unreleased
+
+### Highlights
+
+- Fix moved items and their descendants disappearing when a cross-area move rolls back in one tree updated with `updateArea` in React, Vue and Svelte.
+
+### 주요 변경
+
+- React·Vue·Svelte에서 하나의 tree를 영역별 `updateArea`로 갱신할 때, 영역 간 이동을 되돌리면 이동한 항목과 하위 항목이 사라지던 문제를 수정했습니다.
+
+### Behavior and compatibility
+
+- Framework adapters now restore a cross-area move destination-first. Per-area setters are still called the same number of times; only their rollback order changes. Copy, reorder and swap rollbacks keep their order.
+- If both restoration setters throw after a move was applied, such as with `state-not-committed`, the destination error is now reported because it occurs first. An error thrown while applying the move, including by `onChange`, is still reported unchanged.
+
 ## 0.1.8
 
 ### Highlights
