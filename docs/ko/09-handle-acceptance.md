@@ -77,6 +77,10 @@ export function HandleExample() {
 전용 핸들·제목·카드 전체를 전환합니다. 전체 모드는 본문 드래그도 정렬로 처리하며,
 핸들 모드로 돌아오면 본문 선택이 복원됩니다. 다른 예제의 기본 핸들 방식은 유지합니다.
 
+특정 하위 요소에서 드래그를 시작하지 않으려면 `data-comins-sortable-ignore` 속성을
+붙입니다. `ignore` 선택자를 지정하면 기본 제외 규칙 전체를 대체하므로, 이 속성도 계속
+쓰려면 선택자에 `[data-comins-sortable-ignore]`를 포함합니다.
+
 0.1.4의 기본 제외 판정은 실제 편집 가능 상태를 사용합니다.
 `contenteditable=""`, `"true"`, `"plaintext-only"` 및 상속된 편집 영역을
 보호하고, `contenteditable="false"` 하위 요소는 부모가 편집 가능하다는

@@ -79,6 +79,10 @@ such as `handle=".card-title"` restricts activation to that descendant. The
 modes. Whole-card mode uses body drags for sorting; returning to handle mode
 restores body-text selection. Other examples retain their default handles.
 
+Add the `data-comins-sortable-ignore` attribute to a descendant to prevent drags
+from starting there. A custom `ignore` selector replaces all default exclusions,
+so include `[data-comins-sortable-ignore]` in it to keep honoring the attribute.
+
 Version 0.1.4 uses effective editability for the default exclusion:
 `contenteditable=""`, `"true"`, `"plaintext-only"`, and inherited editable
 content are protected. A `contenteditable="false"` descendant is not excluded

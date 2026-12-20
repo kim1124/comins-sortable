@@ -84,7 +84,7 @@ swap 동작을 설명합니다.
 - `createSortableScope`: 여러 Svelte action이 공유하는 scope를 생성합니다.
 - `sortable`: Svelte action입니다.
 - `SvelteActionReturn`: action의 update·destroy contract입니다.
-- `SvelteSortableOptions`: action 하나의 area·lifecycle option입니다.
+- `SvelteSortableOptions`: action 하나의 area·데이터 option입니다. lifecycle callback은 `SvelteSortableScopeOptions`에 지정합니다.
 - `SvelteSortableScope`, `SvelteSortableScopeOptions`: 공유 scope contract입니다.
 
 [Svelte 어댑터](./06-svelte.md)를 참고합니다.

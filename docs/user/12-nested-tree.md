@@ -57,7 +57,16 @@ required. A flat rendering of those descriptors is not a recursive tree view.
 
 `updateArea` replaces only the direct items of the selected area. Existing
 nodes retain their current descendant collections, including when framework
-source and destination setters apply one cross-area move sequentially.
+source and destination setters apply one cross-area move sequentially. Pass the
+latest updated tree to each sequential call, not the value from a previous
+render. In React, write
+`setNodes((current) => updateTreeArea(current, areaId, nextItems))`. Each call
+checks the whole tree for duplicate IDs, so a stale value fails with
+`DUPLICATE_ITEM_ID`.
+
+Use `applyChange` to apply a cross-area move at once. With `updateArea` in
+per-area setters, a rollback restores the source first, so the same duplicate
+check can prevent the tree from returning to its original state.
 
 Use `applyChange` when one framework Root change should be folded into the
 whole tree transaction. Unknown areas, duplicate node or area IDs, and cycles

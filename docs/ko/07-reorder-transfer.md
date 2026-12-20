@@ -48,7 +48,7 @@ export function TransferExample() {
 transaction은 Root `onChange` 전에 source에서 item을 제거하고 destination에
 삽입합니다. 두 배열은 같은 제어 update 경계에서 함께 렌더해야 합니다.
 
-`emptyInsertThreshold`는 빈 Area에서 drop 가능한 주축 영역을 확장합니다.
+`emptyInsertThreshold`는 세로·가로 방향 빈 Area의 주축 크기만 0일 때 drop 가능한 주축 영역을 확장합니다. 기본값은 `8`이며, `direction="auto"`인 빈 Area는 세로로 판정합니다. grid 방향, 주축 크기가 0보다 큰 Area, 너비와 높이가 모두 0인 Area에는 적용하지 않습니다.
 `accept(context)`는 pointer frame마다 destination에 대해 한 번 평가됩니다.
 `false` 반환, `disabled`, 영역 밖 drop 또는 제어 commit 실패는 원본 순서를
 유지합니다.
