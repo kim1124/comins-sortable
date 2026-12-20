@@ -10,6 +10,7 @@ value. It does not render components or own state.
 
 ```ts
 import { createSortableTree } from 'comins-sortable/core';
+import type { FrameworkSortableChange } from 'comins-sortable/core';
 
 export type Node = {
   id: string;
@@ -45,31 +46,55 @@ export function updateTreeArea(
 ) {
   return tree.updateArea(nodes, areaId, nextItems);
 }
+
+export function applyTreeChange(
+  nodes: readonly Node[],
+  change: FrameworkSortableChange<Node>,
+) {
+  return tree.applyChange(nodes, change);
+}
 ```
 
 Render every result from `getTreeAreas(nodes)` as a framework Area. Pass its
-`areaId`, `items`, and optional `parent` without changing them, then replace the
-tree state with the value returned by `updateTreeArea`.
+`areaId`, `items`, and optional `parent` without changing them.
 
 `getAreas` returns area descriptors; it does not construct nested DOM. Render
 child areas inside their corresponding parent item when a hierarchical view is
 required. A flat rendering of those descriptors is not a recursive tree view.
 
-`updateArea` replaces only the direct items of the selected area. Existing
-nodes retain their current descendant collections, including when framework
-source and destination setters apply one cross-area move sequentially. Pass the
-latest updated tree to each sequential call, not the value from a previous
-render. In React, write
-`setNodes((current) => updateTreeArea(current, areaId, nextItems))`. Each call
-checks the whole tree for duplicate IDs, so a stale value fails with
-`DUPLICATE_ITEM_ID`.
+When one tree owns several areas, apply every drop change at once with
+`applyTreeChange` from the example, including reorders within an area.
 
-Use `applyChange` to apply a cross-area move at once. With `updateArea` in
-per-area setters, a rollback restores the source first, so the same duplicate
-check can prevent the tree from returning to its original state.
+- Call it in `onChange` of `SortableRoot` in React, `@change` of `SortableRoot`
+  in Vue, or `onChange` of the shared scope in Svelte.
+- Leave the tree unchanged in `onItemsChange` in React and Svelte. In Vue, pass
+  only `:model-value` to each area instead of `v-model`.
+- Adapters restore earlier values through the per-area setters, so the
+  application restores the tree itself with this approach. Keep both the tree
+  from immediately before applying the change and the tree you applied. When the
+  `onAfterDrag` `status` is not `dropped` and the current tree is still the one
+  you applied, return to the earlier tree. If the tree has changed for another
+  reason, undo only the move instead of overwriting it. Clear the saved values
+  after handling the result.
+- Finish work that can fail before applying the state. Vue can handle an error
+  thrown by `@change` itself, so a drop can end as `dropped` even when an error
+  occurs after the state was applied.
 
-Use `applyChange` when one framework Root change should be folded into the
-whole tree transaction. Unknown areas, duplicate node or area IDs, and cycles
+Use `updateArea` to change the direct items of one area independently of a drop.
+Pass the latest tree, not the value from a previous render. Nodes already in the
+tree keep their current descendants regardless of the value passed. In React, write
+`setNodes((current) => updateTreeArea(current, areaId, nextItems))`.
+
+Splitting a cross-area move into `updateArea` calls for the source and the
+destination can cause these problems:
+
+- If the moved item carries stale descendants, they return to the tree.
+- Updating the destination while the source still holds the same ID fails with
+  `DUPLICATE_ITEM_ID`.
+- A rollback restores the source first, so the same error can prevent the tree
+  from returning to its original state.
+
+Unknown areas, duplicate node or area IDs, and cycles
 fail without mutating the input. Cyclic area updates throw
 `SortableError` with code `INVALID_OPTION`.
 

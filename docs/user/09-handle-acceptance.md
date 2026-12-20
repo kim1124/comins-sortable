@@ -82,6 +82,7 @@ restores body-text selection. Other examples retain their default handles.
 Add the `data-comins-sortable-ignore` attribute to a descendant to prevent drags
 from starting there. A custom `ignore` selector replaces all default exclusions,
 so include `[data-comins-sortable-ignore]` in it to keep honoring the attribute.
+The attribute does not exclude an element that matches `handle` or its descendants.
 
 Version 0.1.4 uses effective editability for the default exclusion:
 `contenteditable=""`, `"true"`, `"plaintext-only"`, and inherited editable
