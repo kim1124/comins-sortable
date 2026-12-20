@@ -57,7 +57,15 @@ tree 상태를 교체합니다.
 
 `updateArea`는 선택한 area의 직계 item만 교체합니다. 프레임워크의 source와
 destination setter가 하나의 영역 간 이동을 순서대로 반영하더라도 기존 node는 현재
-하위 collection을 유지합니다.
+하위 collection을 유지합니다. 순서대로 호출할 때는 이전 렌더의 값이 아니라 직전 갱신
+결과를 넘겨야 합니다. React에서는
+`setNodes((current) => updateTreeArea(current, areaId, nextItems))`처럼 작성합니다.
+`updateArea`는 호출할 때마다 트리 전체의 중복 ID를 검사하므로, 이전 값을 넘기면
+`DUPLICATE_ITEM_ID`로 실패합니다.
+
+영역 간 이동을 한 번에 반영하려면 `applyChange`를 사용합니다. 영역별 setter에서
+`updateArea`를 쓰면 이동을 되돌릴 때 source를 먼저 복원하므로, 같은 중복 검사에 걸려
+원래 상태로 돌아가지 못할 수 있습니다.
 
 프레임워크 Root의 한 change를 tree 전체 transaction으로 반영할 때 `applyChange`를
 사용합니다. 알 수 없는 area, node·area ID 중복 또는 cycle은 입력을 변경하지 않고

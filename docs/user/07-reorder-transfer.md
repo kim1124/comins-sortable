@@ -49,7 +49,10 @@ The transaction removes the item from the source and inserts it into the
 destination before root `onChange` runs. Both arrays must render in the same
 controlled update boundary.
 
-`emptyInsertThreshold` expands the usable primary axis of an empty area.
+`emptyInsertThreshold` expands the usable primary axis of an empty vertical or horizontal area whose
+primary size is 0. The default is `8`, and an empty area with `direction="auto"`
+resolves to vertical. It does not apply to grid areas, areas with a non-zero
+primary size, or areas whose width and height are both 0.
 `accept(context)` evaluates a destination once per pointer frame. Returning
 `false`, setting `disabled`, dropping outside, or failing controlled commit
 leaves the original order intact.

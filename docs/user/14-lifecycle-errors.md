@@ -54,9 +54,12 @@ before `onAfterDrag`. The result status is `dropped`, `cancelled`, or
 Escape, blur, disabled state, rejection, nested cycle, unmount, stale commit,
 destroy, and callback error.
 
-`onError` is the application error boundary. React and Vue report structural
-Core failures there even when a consumer callback was not reached. Svelte uses
-the supplied scope handler and otherwise reports through the Core platform.
+`onError` is the application error boundary and also receives structural Core
+failures before a consumer callback is reached. Set it in the `createSortable`
+options for Vanilla, the `onError` prop of `SortableRoot` for React, the
+`:on-error` prop of `SortableRoot` for Vue (not an `@error` event), and the
+`createSortableScope` options for Svelte. Without a handler, the Core platform
+reporter reports the error.
 
 Destroy every owned scope or adapter instance. Destruction is idempotent,
 cancels active work, releases pointer capture, frames, listeners, animations,

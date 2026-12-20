@@ -87,6 +87,12 @@ and Ctrl context-menu suppression. In the Playground, modifier-click handles
 to select items and use the body for text selection and copying. Selecting body
 text preserves the existing multi-selection.
 
+`selectedClass` defaults to `comins-sortable__selected` and accepts one class name
+without whitespace. In the default styles, change the selection outline with
+`--comins-sortable-selected-outline` and
+`--comins-sortable-selected-outline-offset`, and the swap target outline with
+`--comins-sortable-swap-outline` and `--comins-sortable-swap-outline-offset`.
+
 From 0.1.3, updating `selectedClass` replaces the previous selection class.
 Unregistering an area or destroying its scope clears
 the library's selection markers and range anchor; re-registering starts with

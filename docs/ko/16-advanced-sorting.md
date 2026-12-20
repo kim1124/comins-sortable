@@ -86,6 +86,11 @@ export function AdvancedSortingExample() {
 Playground에서는 핸들을 보조키와 함께 클릭하여 선택하고, 본문은 텍스트 선택과
 복사에 사용합니다. 본문을 선택해도 기존 다중 선택 상태는 유지됩니다.
 
+`selectedClass`의 기본값은 `comins-sortable__selected`이며 공백 없는 클래스 이름 하나만
+받습니다. 기본 스타일의 선택 강조선은 `--comins-sortable-selected-outline`과
+`--comins-sortable-selected-outline-offset`으로, swap 대상 강조선은
+`--comins-sortable-swap-outline`과 `--comins-sortable-swap-outline-offset`으로 바꿉니다.
+
 0.1.3부터 `selectedClass`를 변경할 때 이전 선택 클래스를
 제거합니다. 영역 등록 해제나 scope 파괴 시 라이브러리의 선택 표시와 범위
 기준점을 정리하며, 같은 영역을 다시 등록하면 빈 선택 상태로 시작합니다.

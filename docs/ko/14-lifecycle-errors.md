@@ -53,9 +53,11 @@ pending activation을 종료합니다. activation 이후에는 cleanup과 rollba
 `rejected`이며 reason으로 drop, 영역 밖, pointer cancel, Escape, blur, disabled,
 수락 거부, nested cycle, unmount, stale commit, destroy, callback error를 구분합니다.
 
-`onError`는 애플리케이션 오류 경계입니다. React와 Vue는 consumer callback에
-도달하기 전의 구조적 Core 오류도 이 경계로 전달합니다. Svelte는 공유 scope에
-지정한 handler를 사용하고 없으면 Core platform reporter를 사용합니다.
+`onError`는 애플리케이션 오류 경계이며 consumer callback에 도달하기 전의 구조적
+Core 오류도 받습니다. Vanilla는 `createSortable` 옵션, React는 `SortableRoot`의
+`onError` prop, Vue는 `SortableRoot`의 `:on-error` prop(`@error` 이벤트 아님), Svelte는
+`createSortableScope` 옵션에 지정합니다. handler가 없으면 Core platform reporter로
+보고합니다.
 
 소유한 scope 또는 adapter instance는 반드시 destroy합니다. destroy는 여러 번
 호출해도 안전하며 활성 작업을 취소하고 pointer capture, frame, listener,

@@ -84,7 +84,7 @@ See [Vue Adapter](./05-vue.md).
 - `createSortableScope`: creates a shared scope for multiple Svelte actions.
 - `sortable`: the Svelte action.
 - `SvelteActionReturn`: the action update and destroy contract.
-- `SvelteSortableOptions`: one action's area and lifecycle options.
+- `SvelteSortableOptions`: one action's area and data options. Lifecycle callbacks belong to `SvelteSortableScopeOptions`.
 - `SvelteSortableScope`, `SvelteSortableScopeOptions`: shared scope contracts.
 
 See [Svelte Adapter](./06-svelte.md).
