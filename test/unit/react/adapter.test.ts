@@ -11,6 +11,7 @@ import {
   type Task,
 } from '../helpers/framework-fixtures.js';
 import { hasCode } from '../helpers/core-fixtures.js';
+import { createSortableTree } from '../../../src/core/tree.js';
 import type { SortableAreaProps } from '../../../src/react.js';
 import { SortableArea, SortableRoot } from '../../../src/react.js';
 import {
@@ -380,7 +381,7 @@ test('real Core reports a consumer after-drag error after restoring uncommitted 
 });
 
 test('real Core continues rollback restores before one consumer after-drag callback when a restore setter throws', () => {
-  const rollbackError = new Error('todo restore failed');
+  const rollbackError = new Error('done restore failed');
   const fixture = uncommittedReactTransfer({ rollbackError });
 
   fixture.transfer();
@@ -388,15 +389,50 @@ test('real Core continues rollback restores before one consumer after-drag callb
   assert.deepEqual(fixture.setterCalls, [
     'todo:a',
     'done:b,c',
-    'todo:a,b',
     'done:c',
+    'todo:a,b',
   ]);
   assert.equal(fixture.afterResults.length, 1);
   assert.deepEqual(fixture.errors, [rollbackError]);
+  assert.deepEqual(fixture.itemIds().todo, ['a', 'b']);
+});
+
+test('real Core restores a subtree of one tree when a transfer is not committed', () => {
+  const tree = createSortableTree<TreeTask>({
+    rootAreaId: 'root',
+    getNodeId: (node) => node.id,
+    getChildren: (node) => node.children,
+    withChildren: (node, children) => ({ ...node, children }),
+    getChildrenAreaId: (node) => ({ p: 'todo', q: 'done' })[node.id] ?? `children-${node.id}`,
+  });
+  const leaf = (id: string): TreeTask => ({ id, children: [] });
+  const initial: readonly TreeTask[] = [
+    { id: 'p', children: [leaf('a'), { id: 'b', children: [leaf('b1')] }] },
+    { id: 'q', children: [leaf('c')] },
+  ];
+  let nodes = initial;
+  const fixture = uncommittedReactTransfer({
+    store: {
+      get: (areaId) => tree.getAreas(nodes).find((area) => area.areaId === areaId)?.items ?? [],
+      set: (areaId, items) => {
+        nodes = tree.updateArea(nodes, areaId, items as readonly TreeTask[]);
+      },
+    },
+  });
+
+  fixture.transfer();
+
+  assert.equal(fixture.setterCalls.length, 4);
+  assert.deepEqual(nodes, initial);
+  assert.deepEqual(
+    fixture.afterResults.map(({ status, reason }) => ({ status, reason })),
+    [{ status: 'rejected', reason: 'state-not-committed' }],
+  );
+  assert.deepEqual(fixture.errors, []);
 });
 
 test('real Core preserves the first rollback error when its consumer after-drag callback also throws', () => {
-  const rollbackError = new Error('todo restore failed');
+  const rollbackError = new Error('done restore failed');
   const consumerError = new Error('consumer failed');
   const fixture = uncommittedReactTransfer({
     rollbackError,
@@ -408,11 +444,12 @@ test('real Core preserves the first rollback error when its consumer after-drag 
   assert.deepEqual(fixture.setterCalls, [
     'todo:a',
     'done:b,c',
-    'todo:a,b',
     'done:c',
+    'todo:a,b',
   ]);
   assert.equal(fixture.afterResults.length, 1);
   assert.deepEqual(fixture.errors, [rollbackError]);
+  assert.deepEqual(fixture.itemIds().todo, ['a', 'b']);
 });
 
 test('before consumer activation validates every controlled binding structural count', () => {
@@ -534,7 +571,15 @@ function areaElement(element: Element): HTMLDivElement {
   return element as unknown as HTMLDivElement;
 }
 
+interface TreeTask extends Task {
+  children: readonly TreeTask[];
+}
+
 function uncommittedReactTransfer(options: {
+  store?: {
+    get(areaId: string): readonly Task[];
+    set(areaId: string, items: readonly Task[]): void;
+  };
   rollbackError?: Error;
   onAfterDrag?: (result: import('../../../src/core.js').AfterDragResult) => void;
 } = {}): {
@@ -564,10 +609,12 @@ function uncommittedReactTransfer(options: {
   });
   const setItems = (areaId: 'todo' | 'done', items: readonly Task[]): void => {
     setterCalls.push(`${areaId}:${items.map((item) => item.id).join(',')}`);
-    if (areaId === 'todo' && items.length === 2 && options.rollbackError !== undefined) {
+    if (areaId === 'done' && items.length === 1 && options.rollbackError !== undefined) {
       throw options.rollbackError;
     }
-    if (areaId === 'todo') {
+    if (options.store !== undefined) {
+      options.store.set(areaId, items);
+    } else if (areaId === 'todo') {
       todoItems = items;
     } else {
       doneItems = items;
@@ -592,8 +639,8 @@ function uncommittedReactTransfer(options: {
       getItemId: (element) => element.getAttribute('data-sortable-id') as string,
     });
   };
-  register('todo', sourceArea, () => todoItems);
-  register('done', destinationArea, () => doneItems);
+  register('todo', sourceArea, () => options.store?.get('todo') ?? todoItems);
+  register('done', destinationArea, () => options.store?.get('done') ?? doneItems);
 
   return {
     afterResults,

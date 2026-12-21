@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { createSortableTree } from '../../../src/core/tree.js';
 import { BindingRegistry } from '../../../src/framework/bindings.js';
 import { ControlledTransaction } from '../../../src/framework/controlled-transaction.js';
 import {
@@ -268,27 +269,213 @@ test('apply and rollback keep snapshot bindings when a setter replaces another r
   assert.deepEqual(replacementDone, [{ id: 'replacement' }]);
 });
 
+interface TreeNode {
+  id: string;
+  children: readonly TreeNode[];
+}
+
+function treeFixture(options: {
+  beforeSet?: () => void;
+  afterSet?: () => void;
+  queue?: (() => void)[];
+} = {}) {
+  const tree = createSortableTree<TreeNode>({
+    rootAreaId: 'root',
+    getNodeId: (node) => node.id,
+    getChildren: (node) => node.children,
+    withChildren: (node, children) => ({ ...node, children }),
+    getChildrenAreaId: (node) => `children-${node.id}`,
+  });
+  const initial: readonly TreeNode[] = [
+    {
+      id: 'p',
+      children: [
+        { id: 'a', children: [] },
+        { id: 'b', children: [{ id: 'b1', children: [] }] },
+      ],
+    },
+    { id: 'q', children: [{ id: 'c', children: [] }] },
+  ];
+  const state = { nodes: initial };
+  const registry = new BindingRegistry<TreeNode>();
+  for (const areaId of ['children-p', 'children-q']) {
+    const getItems = () => (
+      tree.getAreas(state.nodes).find((area) => area.areaId === areaId)?.items ?? []
+    );
+    registry.register({
+      ...renderedArea(areaId, 'tasks', [...getItems()]),
+      getItems,
+      setItems: (items) => {
+        options.beforeSet?.();
+        const update = () => { state.nodes = tree.updateArea(state.nodes, areaId, items); };
+        if (options.queue === undefined) update();
+        else options.queue.push(update);
+        options.afterSet?.();
+      },
+    });
+  }
+  const change = {
+    operation: 'transfer' as const,
+    itemId: 'b',
+    source: { areaId: 'children-p', index: 1 },
+    destination: { areaId: 'children-q', index: 1 },
+    orders: [
+      { areaId: 'children-p', itemIds: ['a'] },
+      { areaId: 'children-q', itemIds: ['c', 'b'] },
+    ],
+  };
+  return { change, initial, registry, state, tree };
+}
+
+test('rollback restores a subtree moved between areas of one tree', () => {
+  const { change, initial, registry, state } = treeFixture();
+  const transaction = new ControlledTransaction(registry, () => undefined);
+
+  transaction.apply(change);
+  assert.deepEqual(state.nodes.map((node) => node.children.map(({ id }) => id)), [['a'], ['c', 'b']]);
+  transaction.rollback();
+  assert.deepEqual(state.nodes, initial);
+});
+
+test('a root callback failure restores a subtree moved between areas of one tree', () => {
+  const { change, initial, registry, state } = treeFixture();
+  const transaction = new ControlledTransaction(registry, () => {
+    throw new Error('root callback failed');
+  });
+
+  assert.throws(() => transaction.apply(change), /root callback failed/);
+  assert.deepEqual(state.nodes, initial);
+});
+
+for (const hook of ['beforeSet', 'afterSet'] as const) {
+  test(`a destination setter failure restores a moved subtree (${hook})`, () => {
+    let setCalls = 0;
+    const { change, initial, registry, state } = treeFixture({
+      [hook]: () => {
+        setCalls += 1;
+        if (setCalls === 2) throw new Error('destination setter failed');
+      },
+    });
+    const transaction = new ControlledTransaction(registry, () => undefined);
+
+    assert.throws(() => transaction.apply(change), /destination setter failed/);
+    assert.deepEqual(state.nodes, initial);
+    assert.equal(setCalls, 4);
+  });
+}
+
+test('rollback reports the destination error first but never replaces an apply error', () => {
+  const failingRestores = (onChange: () => void) => {
+    const registry = new BindingRegistry<{ id: string }>();
+    for (const [areaId, itemIds] of [['todo', ['a', 'b']], ['done', ['c']]] as const) {
+      let calls = 0;
+      const items = itemIds.map((id) => ({ id }));
+      registry.register({
+        ...renderedArea(areaId, 'tasks', items),
+        getItems: () => items,
+        setItems: () => {
+          calls += 1;
+          if (calls === 2) throw new Error(`${areaId} restore failed`);
+        },
+      });
+    }
+    return new ControlledTransaction(registry, onChange);
+  };
+
+  const uncommitted = failingRestores(() => undefined);
+  uncommitted.apply(transferChange());
+  assert.throws(() => uncommitted.rollback(), /done restore failed/);
+
+  const rejected = failingRestores(() => { throw new Error('root callback failed'); });
+  assert.throws(() => rejected.apply(transferChange()), /root callback failed/);
+});
+
+test('rollback restores every item of a multi-item transfer in order', () => {
+  const { change, initial, registry, state } = treeFixture();
+  const transaction = new ControlledTransaction(registry, () => undefined);
+
+  transaction.apply({
+    ...change,
+    orders: [
+      { areaId: 'children-p', itemIds: [] },
+      { areaId: 'children-q', itemIds: ['a', 'b', 'c'] },
+    ],
+  });
+  transaction.rollback();
+  assert.deepEqual(state.nodes, initial);
+});
+
+test('queued functional updates restore one tree without a duplicate intermediate state', () => {
+  const queue: (() => void)[] = [];
+  const { change, initial, registry, state } = treeFixture({ queue });
+  const transaction = new ControlledTransaction(registry, () => {
+    throw new Error('root callback failed');
+  });
+
+  assert.throws(() => transaction.apply(change), /root callback failed/);
+  assert.equal(queue.length, 4);
+  for (const update of queue) update();
+  assert.deepEqual(state.nodes, initial);
+});
+
+test('rollback keeps an item that the application moved to a third area', () => {
+  const { change, registry, state, tree } = treeFixture();
+  const transaction = new ControlledTransaction(registry, () => undefined);
+  transaction.apply(change);
+  const moved = tree.getAreas(state.nodes).find((area) => area.areaId === 'children-q')!.items[1]!;
+  state.nodes = tree.updateArea(state.nodes, 'children-q', [{ id: 'c', children: [] }]);
+  state.nodes = tree.updateArea(state.nodes, 'children-a', [moved]);
+
+  assert.throws(() => transaction.rollback(), hasCode('DUPLICATE_ITEM_ID'));
+  assert.deepEqual(
+    tree.getAreas(state.nodes).find((area) => area.areaId === 'children-a')?.items,
+    [moved],
+  );
+});
+
+test('copy rollback keeps its source-first restoration order', () => {
+  const calls: string[] = [];
+  const registry = new BindingRegistry<{ id: string }>();
+  for (const [areaId, id] of [['todo', 'a'], ['done', 'c']] as const) {
+    let items: readonly { id: string }[] = [{ id }];
+    registry.register({
+      ...renderedArea(areaId, 'tasks', [{ id }]),
+      getItems: () => items,
+      copyItem: () => ({ id: 'a-copy' }),
+      setItems: (next) => {
+        items = next;
+        calls.push(`${areaId}:${next.map((item) => item.id).join(',')}`);
+      },
+    });
+  }
+  const transaction = new ControlledTransaction(registry, () => undefined);
+  transaction.prepareCopy('todo', copyContext);
+  transaction.apply(copyChange());
+  transaction.rollback();
+  assert.deepEqual(calls, ['done:c,a-copy', 'todo:a', 'done:c']);
+});
+
 test('rollback continues after a restoration setter failure and preserves the apply error', () => {
   const registry = new BindingRegistry<{ id: string }>();
   let todo = [{ id: 'a' }, { id: 'b' }];
   let done = [{ id: 'c' }];
-  let todoSetCalls = 0;
+  let doneSetCalls = 0;
   registry.register({
     ...renderedArea('todo', 'tasks', todo),
     getItems: () => todo,
     setItems: (items) => {
-      todoSetCalls += 1;
       todo = items as { id: string }[];
-      if (todoSetCalls === 2) {
-        throw new Error('todo rollback failed');
-      }
     },
   });
   registry.register({
     ...renderedArea('done', 'tasks', done),
     getItems: () => done,
     setItems: (items) => {
+      doneSetCalls += 1;
       done = items as { id: string }[];
+      if (doneSetCalls === 2) {
+        throw new Error('done rollback failed');
+      }
     },
   });
   const transaction = new ControlledTransaction(registry, () => {
@@ -296,8 +483,8 @@ test('rollback continues after a restoration setter failure and preserves the ap
   });
 
   assert.throws(() => transaction.apply(transferChange()), /root callback failed/);
-  assert.deepEqual(done, [{ id: 'c' }]);
-  assert.equal(todoSetCalls, 2);
+  assert.deepEqual(todo, [{ id: 'a' }, { id: 'b' }]);
+  assert.equal(doneSetCalls, 2);
 });
 
 test('finish and destroy discard retained originals so later rollback does not overwrite state', () => {
