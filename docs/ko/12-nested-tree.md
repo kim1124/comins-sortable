@@ -87,10 +87,10 @@ collection을 유지합니다. React에서는
 
 - 이동한 item이 오래된 하위 collection을 담고 있으면 그 값이 tree에 다시 들어갑니다.
 - source에 같은 ID가 남은 tree에 destination을 갱신하면 `DUPLICATE_ITEM_ID`로 실패합니다.
-- 0.1.8까지는 이동을 되돌릴 때 source를 먼저 복원해 같은 오류가 났고, 이동한 item이
-  tree에서 사라질 수 있었습니다. 이후 버전은 destination을 먼저 복원합니다.
-- 되돌리기 전에 앱이 관련 area나 그 부모, 이동한 item의 하위를 다시 바꿨다면 그 변경이나
-  이동한 item을 잃을 수 있습니다.
+- 0.1.8까지는 이동을 되돌릴 때 source를 먼저 복원해 같은 오류가 났고, 이동한 item과 하위
+  item이 tree에서 사라질 수 있었습니다. 0.1.9부터는 destination을 먼저 복원합니다.
+- 0.1.9에서도 되돌리기 전에 앱이 관련 area나 그 부모, 이동한 item의 하위를 다시
+  바꿨다면 그 변경이나 이동한 item을 잃을 수 있습니다.
 
 알 수 없는 area, node·area ID 중복 또는 cycle은 입력을 변경하지 않고
 실패합니다. 순환 이동을 적용하면 코드가 `INVALID_OPTION`인 `SortableError`가 발생합니다.

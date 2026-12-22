@@ -1,19 +1,13 @@
 # Comins Sortable Documentation
 
 <!-- release-summary:start -->
-## 0.1.8 changes / 주요 변경
+## 0.1.9 changes / 주요 변경
 
-- Improve drag performance on large React, Vue and Svelte lists.
-- Preserve the original radio selection during copy and table-row previews.
-- Keep application-owned deletions and moves outside the sortable areas during Vanilla rollback.
-- Fix two-item direction detection, short-container scrolling and cancellation inside callbacks.
+- Fix moved items and their descendants disappearing when a cross-area move rolls back in one tree updated with `updateArea` in React, Vue and Svelte.
 
-- React·Vue·Svelte에서 대량 목록을 드래그할 때 전체 목록을 읽는 횟수를 줄였습니다.
-- 복사와 테이블 행 미리보기 중 원본 라디오 선택을 유지합니다.
-- Vanilla 롤백 시 앱이 삭제하거나 대상 영역 밖으로 옮긴 항목을 보존합니다.
-- 두 항목의 방향 감지, 짧은 영역의 스크롤 방향, 콜백 안에서 취소한 뒤 남는 표시를 수정했습니다.
+- React·Vue·Svelte에서 하나의 tree를 영역별 `updateArea`로 갱신할 때, 영역 간 이동을 되돌리면 이동한 항목과 하위 항목이 사라지던 문제를 수정했습니다.
 
-[Release notes](./releases/latest.md) · [검증·배포 상태](./verification/0.1.8-local-validation.md)
+[Release notes](./releases/latest.md) · [검증·배포 상태](./verification/0.1.9-local-validation.md)
 
 <!-- release-summary:end -->
 

@@ -1,14 +1,11 @@
 # Comins Sortable
 
 <!-- release-summary:start -->
-## 0.1.8 changes
+## 0.1.9 changes
 
-- Improve drag performance on large React, Vue and Svelte lists.
-- Preserve the original radio selection during copy and table-row previews.
-- Keep application-owned deletions and moves outside the sortable areas during Vanilla rollback.
-- Fix two-item direction detection, short-container scrolling and cancellation inside callbacks.
+- Fix moved items and their descendants disappearing when a cross-area move rolls back in one tree updated with `updateArea` in React, Vue and Svelte.
 
-[Full changelog](https://github.com/kim1124/comins-sortable/blob/main/CHANGELOG.md) · [Release status](https://github.com/kim1124/comins-sortable/blob/main/docs/verification/0.1.8-local-validation.md)
+[Full changelog](https://github.com/kim1124/comins-sortable/blob/main/CHANGELOG.md) · [Release status](https://github.com/kim1124/comins-sortable/blob/main/docs/verification/0.1.9-local-validation.md)
 
 <!-- release-summary:end -->
 
