@@ -92,10 +92,10 @@ destination can cause these problems:
 - Updating the destination while the source still holds the same ID fails with
   `DUPLICATE_ITEM_ID`.
 - Through 0.1.8, a rollback restored the source first. The same error occurred and
-  the moved item could disappear from the tree. Later versions restore the
-  destination first.
-- If the application changed those areas, their parents, or the moved item's
-  descendants before the rollback, that change or the moved item can be lost.
+  the moved item and its descendants could disappear from the tree. Since 0.1.9,
+  the destination is restored first.
+- Even in 0.1.9, if the application changed those areas, their parents, or the moved
+  item's descendants before the rollback, that change or the moved item can be lost.
 
 Unknown areas, duplicate node or area IDs, and cycles
 fail without mutating the input. Cyclic area updates throw

@@ -2,7 +2,7 @@
 
 All notable behavior and public API changes to this project are recorded here.
 
-## Unreleased
+## 0.1.9
 
 ### Highlights
 
@@ -16,6 +16,8 @@ All notable behavior and public API changes to this project are recorded here.
 
 - Framework adapters now restore a cross-area move destination-first. Per-area setters are still called the same number of times; only their rollback order changes. Copy, reorder and swap rollbacks keep their order.
 - If both restoration setters throw after a move was applied, such as with `state-not-committed`, the destination error is now reported because it occurs first. An error thrown while applying the move, including by `onChange`, is still reported unchanged.
+- If the application changes the affected areas, their parents or the moved item's descendants before the rollback, that change or the moved item can still be lost. Prefer applying cross-area tree moves with `applyChange` instead of separate `updateArea` calls. With `applyChange`, the application must restore the tree itself when a move is not committed; see the [nested tree guide](https://github.com/kim1124/comins-sortable/blob/main/docs/user/12-nested-tree.md).
+- The guides explain single-update tree moves, `ignore` and `handle` precedence, empty-area thresholds, selection styles and `onError` setup in more detail. The public API and dependencies are unchanged, so no migration is needed.
 
 ## 0.1.8
 
