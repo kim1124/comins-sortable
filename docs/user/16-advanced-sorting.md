@@ -119,6 +119,9 @@ insertion activates. Without inversion, 0.2 shades the top 60% and 0.8 shades
 90%. With `invertSwap`, those regions become 40% and 10%. Moving downward uses
 the opposite edge. The guide and shaded region update with the controls.
 
+In versions after 0.1.9, when a drag enters another area below the threshold, the
+item starts at the pointer position.
+
 ## Insertion and swap
 
 `direction="grid"` uses both axes and keeps the current destination stable

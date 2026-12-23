@@ -97,4 +97,6 @@ dropped in its original position or the drag was cancelled with Escape.
 
 Presses that do not start a drag, the next click, keyboard clicks and
 `element.click()` are unaffected. The click is stopped at the area element, so
-capture listeners above it, including React `onClickCapture`, can still receive it.
+capture listeners above it can still receive it. React runs `onClickCapture` from
+its root, so those handlers still run even when they are on an item. Use `onClick`
+for item actions.

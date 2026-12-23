@@ -113,11 +113,15 @@ group이 들어올 수 있는지 제한합니다. `disabled`는 runtime에 sourc
 destination Area를 차단하며 해당 owner의 활성 drag도 취소합니다.
 
 중첩된 area는 서로 다른 group을 쓸 수 있습니다. 컬럼을 정렬하는 보드와 각 컬럼 안의
-카드 목록이 그 예입니다. 0.1.9 이후 버전에서는 안쪽 area의 group 이름이 끌고 있는
-item의 group과 다르고 `put`도 그 item을 받지 않으면, 안쪽 area를 건너뛰고 바깥 area가
-이동을 처리합니다. 안쪽 group이 item을 받는 경우에는 그 area가 비활성이거나 `accept`가
+카드 목록이 그 예입니다. 0.1.9보다 뒤에 나오는 버전에서는 안쪽 area를 감싼 area의
+group 이름이 끌고 있는 item의 group과 같고, 안쪽 area는 group 이름이 다르며 `put`도 그
+item을 받지 않으면, 안쪽 area를 건너뛰고 바깥 area가 이동을 처리합니다. 안쪽 group이 item을 받는 경우에는 그 area가 비활성이거나 `accept`가
 `false`를 반환하면 이동을 거부합니다. 컬럼이 카드 목록 위를 지나가게 하려면 `accept`에서
 컬럼을 거부하지 말고 카드 목록의 group 이름을 다르게 지정합니다.
+
+안쪽 area가 item을 받으면 이를 감싼 area의 `put`과 `accept`는 확인하지 않습니다.
+0.1.9에서 바깥 area의 `accept`로 안쪽 이동을 막았다면 그 조건을 안쪽 area로 옮깁니다.
+바깥 area가 비활성이면 지금처럼 이동을 막습니다.
 
 거부된 destination 또는 같은 Host 안의 비정렬 형제를 가리키는 동안 대상과 drag
 preview에는 `data-comins-sortable-rejection`이 설정됩니다. 기본 `styles.css`는 빨간

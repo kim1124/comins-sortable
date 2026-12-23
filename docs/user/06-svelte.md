@@ -34,9 +34,13 @@ scope. Use `createSortableScope` and pass the same `scope` to multiple actions
 for transfer, root lifecycle callbacks, or one atomic `onChange`.
 
 In versions after 0.1.9, options may be created inline on every update, including
-an `itemKey` function, as long as it returns the same IDs. If a changed `itemKey`
-produces duplicate IDs, the update throws `DUPLICATE_ITEM_ID`. The React and Vue
-adapters check a changed `itemKey` in the same way.
+an `itemKey` function. A function that returns the same IDs is not treated as a
+change. If a changed `itemKey` gives existing items duplicate IDs, the update
+throws `DUPLICATE_ITEM_ID`. When the previous `itemKey` was a function, only item
+objects kept from the previous list are compared. If the same update clones every
+item, or only newly added items are duplicates, the error goes to `onError` when
+the next drag starts, and that drag does not begin. The React and Vue adapters
+check a changed `itemKey` in the same way.
 
 The action treats direct children as items by default. Set `item` when the host
 also contains non-item children.

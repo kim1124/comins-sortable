@@ -118,11 +118,16 @@ runtime and cancels an active owner drag.
 
 Nested areas can use different groups, such as a board that sorts columns and a
 card list inside each column. In versions after 0.1.9, an inner area is passed
-over when its group name differs from the dragged item's and its `put` does not
-take the item; the outer area then handles the move. If the inner group takes the
-item, the move is still rejected when that area is disabled or its `accept`
-returns `false`. To let a column pass over card lists, give the lists a different
-group name instead of rejecting columns in `accept`.
+over when an area around it has the dragged item's group name, its own group name
+differs, and its `put` does not take the item. That outer area then handles the
+move. If the inner group takes the item, the move is still rejected when that
+area is disabled or its `accept` returns `false`. To let a column pass over card
+lists, give the lists a different group name instead of rejecting columns in
+`accept`.
+
+Once an inner area accepts the item, the `put` and `accept` of the areas around
+it are not checked. If an outer `accept` blocked moves in nested areas in 0.1.9,
+put that rule on the nested areas. A disabled outer area still blocks the move.
 
 While the pointer is over a rejected destination or a non-sortable sibling in
 the same host, the target and drag preview expose
