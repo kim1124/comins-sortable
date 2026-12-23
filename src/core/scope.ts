@@ -396,17 +396,25 @@ export function createSortableScopeInternal(
   let dragClick: 'held' | number | null = null;
   let dragPointerId: number | null = null;
 
-  const forgetDragClick = (): void => {
+  let releasedPointerId: number | null = null;
+
+  const forgetDragClick = (event: PointerEvent): void => {
     // `active` outlives the drop until the change is verified, so ask the sensor instead.
-    if (attempt === null) dragClick = null;
+    if (attempt !== null) return;
+    // After Escape the pointer of the drag can still be down while another one is pressed.
+    if (dragClick !== 'held' || event.pointerId === dragPointerId) dragClick = null;
   };
 
   const forgetDragClickOnKey = (event: KeyboardEvent): void => {
-    if (event.key === 'Enter' || event.key === ' ') forgetDragClick();
+    if (attempt === null && dragClick !== 'held' && (event.key === 'Enter' || event.key === ' ')) {
+      dragClick = null;
+    }
   };
 
   const releaseHeldDragClick = (event: PointerEvent): void => {
-    if (attempt === null && dragClick === 'held' && event.pointerId === dragPointerId) {
+    // This runs before the sensor sees the release, which can still cancel the drag.
+    if (attempt !== null) releasedPointerId = event.pointerId;
+    else if (dragClick === 'held' && event.pointerId === dragPointerId) {
       dragClick = platform.window.performance.now();
     }
   };
@@ -415,9 +423,14 @@ export function createSortableScopeInternal(
     // Scripted clicks are untrusted. A click count of 0 does not identify a keyboard
     // click, because the platform can reset the count when the mouse moved.
     if (dragClick === null || event.isTrusted === false) return;
+    // The click of the drag comes after its release. Until then other clicks just run.
+    if (attempt !== null || dragClick === 'held') return;
+    // Some browsers send a MouseEvent without a pointer ID; a keyboard click has -1.
+    const { pointerId } = event as Partial<PointerEvent>;
+    if (pointerId !== undefined && pointerId !== dragPointerId) return;
     const endedAt = dragClick;
     dragClick = null;
-    if (endedAt === 'held' || event.timeStamp - endedAt > DRAG_CLICK_WINDOW) return;
+    if (event.timeStamp - endedAt > DRAG_CLICK_WINDOW) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   };
@@ -1066,6 +1079,11 @@ export function createSortableScopeInternal(
         if (attempt?.sensor === sensor) {
           attempt = null;
         }
+        // A callback can cancel the drag while the pointer goes up; its click still follows.
+        if (dragClick === 'held' && releasedPointerId === dragPointerId) {
+          dragClick = platform.window.performance.now();
+        }
+        releasedPointerId = null;
         if (session.state.status === 'pending') {
           session.abandon();
         }
@@ -1108,7 +1126,7 @@ export function createSortableScopeInternal(
       dispose: () => {},
       pointerDown: (() => {}) as EventListener,
       contextMenu: (() => {}) as EventListener,
-      press: forgetDragClick,
+      press: forgetDragClick as EventListener,
       pressEnd: releaseHeldDragClick as EventListener,
       keyPress: forgetDragClickOnKey as EventListener,
       click: suppressDragClick as EventListener,
@@ -1202,14 +1220,19 @@ export function createSortableScopeInternal(
       const next = normalizeAreaOptions(nextRaw, defaultGroup);
       validateSelectors(area.element, next);
       const nextRegistered = registeredArea(area.element, next);
-      const identityChanged = area.options.group !== next.group
-        || area.options.item !== next.item
-        || area.options.getItemId !== next.getItemId;
+      const validation = area.options.group !== next.group || area.options.getItemId !== next.getItemId
+        ? 'all'
+        : area.options.item !== next.item ? 'area' : 'none';
+      if (validation === 'none') {
+        // The selection is synced below. Fail before any option is applied if it cannot be read.
+        const readItemId = itemIdReaderForPass(next);
+        for (const element of directItems(area)) readItemId(element);
+      }
       area.disposeRegistry();
       try {
-        area.disposeRegistry = registry.register(nextRegistered, identityChanged);
+        area.disposeRegistry = registry.register(nextRegistered, validation);
       } catch (error) {
-        area.disposeRegistry = registry.register(area.registered, false);
+        area.disposeRegistry = registry.register(area.registered, 'none');
         throw error;
       }
       if (area.options.selectedClass !== next.selectedClass || area.options.item !== next.item) {

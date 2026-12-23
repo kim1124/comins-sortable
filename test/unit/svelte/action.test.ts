@@ -687,6 +687,49 @@ test('changing only the item selector reaches Core so the newly selected item ca
   scope.destroy();
 });
 
+test('a failed option update leaves Core with the previous options', () => {
+  const platform = fakePlatform();
+  const scope = createSvelteSortableScope<Task>({}, (scopeOptions) => createSortableScopeInternal(scopeOptions, platform));
+  const area = sortableArea(platform, 0, ['a', 'b']);
+  const current = options({ scope });
+  const action = sortable(area as unknown as HTMLElement, current);
+
+  // The removed item is still in the DOM, for example during an outro transition.
+  assert.throws(() => action.update({ ...current, items: [{ id: 'a' }], disabled: true }), { code: 'INVALID_ELEMENT' });
+  area.fixtureChildren[1]!.remove();
+  action.update({ ...current, items: [{ id: 'a' }] });
+
+  const source = area.fixtureChildren[0]!;
+  const start = pointer({ clientX: 0, clientY: 0, target: source });
+  platform.setHits([source, area]);
+  area.dispatch('pointerdown', start);
+  platform.dispatchDocument('pointermove', { ...start, clientX: 10 });
+  platform.flushFrame();
+  assert.equal(source.hasAttribute('data-comins-sortable-dragging'), true);
+  scope.destroy();
+});
+
+test('an item selector can change in the update that moves an item between areas', () => {
+  const platform = fakePlatform();
+  const scope = createSvelteSortableScope<Task>({}, (scopeOptions) => createSortableScopeInternal(scopeOptions, platform));
+  const item = () => fakeElement('DIV', { ownerDocument: platform.document, selectors: ['.old', '.new'] });
+  const mount = (areaId: string, items: readonly Task[]) => {
+    const element = fakeElement('DIV', { ownerDocument: platform.document });
+    items.forEach(() => element.appendChild(item()));
+    const next = (nextItems: readonly Task[], selector: string) => options({ scope, areaId, items: nextItems, item: selector });
+    const action = sortable(element as unknown as HTMLElement, next(items, '.old'));
+    return { element, update: (nextItems: readonly Task[], selector: string) => action.update(next(nextItems, selector)) };
+  };
+  const todoArea = mount('todo', [{ id: 'a' }]);
+  const doneArea = mount('done', [{ id: 'b' }, { id: 'c' }]);
+  // The first list already holds b while the second one has not been patched yet.
+  todoArea.element.appendChild(item());
+  todoArea.update([{ id: 'a' }, { id: 'b' }], '.new');
+  doneArea.element.fixtureChildren[0]!.remove();
+  doneArea.update([{ id: 'c' }], '.new');
+  scope.destroy();
+});
+
 test('an unchanged item selector does not update Core', () => {
   const harness = svelteActionHarness<Task>();
   const action = harness.action();

@@ -61,6 +61,21 @@ for (const adapter of ['vanilla', 'react', 'vue', 'svelte'] as const) {
       expect(await clicks(page)).toEqual(['b']);
     });
 
+    test('a keyboard click during a drag runs, and the drop still does not click', async ({ page }) => {
+      await item(page, 'todo', 'a').evaluate((element) => {
+        const button = document.createElement('button');
+        button.dataset.testInner = '';
+        element.append(button);
+      });
+      const drag = await beginDrag(page, 'todo', 'a');
+      await item(page, 'todo', 'a').locator('[data-test-inner]').evaluate((button) => (button as HTMLElement).focus());
+      await page.keyboard.press('Enter');
+      expect(await clicks(page)).toEqual(['a']);
+      await drag.drop();
+      await expectIds(page, 'todo', ['a', 'b']);
+      expect(await clicks(page)).toEqual(['a']);
+    });
+
     test('a press that stays below the activation distance still clicks', async ({ page }) => {
       const box = (await item(page, 'todo', 'a').boundingBox())!;
       await page.mouse.move(box.x + 20, box.y + 20);

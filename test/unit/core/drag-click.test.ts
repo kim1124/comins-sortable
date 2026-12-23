@@ -7,7 +7,7 @@ import { scopeFixture, type ScopeFixture } from '../helpers/scope-fixtures.js';
 const now = (fixture: ScopeFixture): number => fixture.platform.window.performance.now();
 
 /** Dispatches a click on an area and reports whether the sortable stopped it. */
-function clickStopped(fixture: ScopeFixture, event: { isTrusted?: boolean; detail?: number; timeStamp?: number } = {}, areaId: 'todo' | 'done' = 'todo'): boolean {
+function clickStopped(fixture: ScopeFixture, event: { isTrusted?: boolean; detail?: number; timeStamp?: number; pointerId?: number } = {}, areaId: 'todo' | 'done' = 'todo'): boolean {
   const calls: string[] = [];
   fixture.area(areaId).dispatch('click', {
     isTrusted: true, detail: 1, timeStamp: now(fixture), ...event,
@@ -135,6 +135,67 @@ test('a click after Escape without a release in the area is not part of the drag
   assert.equal(clickStopped(fixture), false);
   fixture.scope.destroy();
 });
+
+for (const [name, click] of [
+  ['a keyboard click', { detail: 0, pointerId: -1 }],
+  ['a click of another pointer', { pointerId: 2 }],
+  ['a click without a pointer ID', { detail: 0 }],
+] as const) {
+  test(`${name} during a drag runs and keeps the guard for the drop`, () => {
+    const fixture = scopeFixture();
+    fixture.begin('todo', 0);
+    fixture.area('todo').dispatch('keydown', { key: 'Enter' });
+    assert.equal(clickStopped(fixture, click), false);
+    fixture.release();
+    assert.equal(clickStopped(fixture, { pointerId: 1 }), true);
+    fixture.scope.destroy();
+  });
+}
+
+test('a click of another pointer right after the drop runs and keeps the guard', () => {
+  const fixture = scopeFixture();
+  fixture.drop('todo', 0, 'todo', 1);
+  assert.equal(clickStopped(fixture, { pointerId: 2 }), false);
+  assert.equal(clickStopped(fixture, { pointerId: 1 }), true);
+  fixture.scope.destroy();
+});
+
+for (const [name, act] of [
+  ['Enter', (fixture: ScopeFixture) => fixture.area('todo').dispatch('keydown', { key: 'Enter' })],
+  ['another press', (fixture: ScopeFixture) => fixture.area('todo').dispatch('pointerdown', pointer({ pointerId: 2, isPrimary: false, target: fixture.item('todo', 1) }))],
+  ['a keyboard click', (fixture: ScopeFixture) => { assert.equal(clickStopped(fixture, { detail: 0 }), false); }],
+] as const) {
+  test(`${name} while the pointer is still down after Escape keeps the guard`, () => {
+    const fixture = scopeFixture();
+    fixture.begin('todo', 0);
+    fixture.terminate('escape');
+    act(fixture);
+    fixture.area('todo').dispatch('pointerup', pointer({ target: fixture.item('todo', 0) }));
+    assert.equal(clickStopped(fixture), true);
+    fixture.scope.destroy();
+  });
+}
+
+for (const how of ['throws', 'cancels'] as const) {
+  test(`the click is stopped when the last move ${how} while the pointer goes up`, () => {
+    let armed = false;
+    const fixture: ScopeFixture = scopeFixture({
+      onDrag: () => {
+        if (!armed) return;
+        if (how === 'throws') throw new Error('last move');
+        fixture.scope.cancel();
+      },
+    });
+    fixture.begin('todo', 0);
+    armed = true;
+    const up = pointer({ clientX: 40, clientY: 40, target: fixture.item('todo', 0) });
+    fixture.area('todo').dispatch('pointerup', up);
+    fixture.platform.dispatchDocument('pointerup', up);
+    assert.equal(fixture.results[0]?.status, 'cancelled');
+    assert.equal(clickStopped(fixture), true);
+    fixture.scope.destroy();
+  });
+}
 
 for (const [name, options] of [
   ['a disabled area', { disabledTodo: true }],
