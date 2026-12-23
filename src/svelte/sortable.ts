@@ -394,6 +394,7 @@ function toAreaOptions<T>(
 function sameOptions(left: SortableAreaOptions, right: SortableAreaOptions): boolean {
   return left.areaId === right.areaId
     && left.group === right.group
+    && left.item === right.item
     && left.direction === right.direction
     && left.disabled === right.disabled
     && left.handle === right.handle

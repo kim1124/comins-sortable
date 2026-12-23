@@ -654,6 +654,52 @@ test('an inline option update survives an item that its previous list still hold
   scope.destroy();
 });
 
+test('changing only the item selector reaches Core so the newly selected item can be dragged', () => {
+  const platform = fakePlatform();
+  const errors: unknown[] = [];
+  const scope = createSvelteSortableScope<Task>(
+    { onError: (error) => errors.push(error) },
+    (scopeOptions) => createSortableScopeInternal(scopeOptions, platform),
+  );
+  const area = fakeElement('DIV', { ownerDocument: platform.document });
+  const [first, second] = ['.first', '.second'].map((selector) => (
+    fakeElement('DIV', { ownerDocument: platform.document, selectors: [selector] })
+  )) as [ReturnType<typeof fakeElement>, ReturnType<typeof fakeElement>];
+  area.appendChild(first);
+  area.appendChild(second);
+  const current = options({ scope, items: [{ id: 'a' }], item: '.first' });
+  const action = sortable(area as unknown as HTMLElement, current);
+  action.update({ ...current, item: '.second' });
+
+  const press = (target: typeof first) => {
+    const start = pointer({ clientX: 0, clientY: 0, target });
+    platform.setHits([target, area]);
+    area.dispatch('pointerdown', start);
+    platform.dispatchDocument('pointermove', { ...start, clientX: 10 });
+    platform.flushFrame();
+    const dragging = target.hasAttribute('data-comins-sortable-dragging');
+    platform.dispatchDocument('pointerup', { ...start, clientX: 10 });
+    return dragging;
+  };
+  assert.equal(press(first), false);
+  assert.equal(press(second), true);
+  assert.deepEqual(errors, []);
+  scope.destroy();
+});
+
+test('an unchanged item selector does not update Core', () => {
+  const harness = svelteActionHarness<Task>();
+  const action = harness.action();
+  action.update({ ...harness.options(), item: ':scope > *' });
+  assert.equal(harness.updateCount('todo'), 0);
+  action.update({ ...harness.options(), item: '.card' });
+  assert.equal(harness.updateCount('todo'), 1);
+  assert.equal(harness.area('todo')?.item, '.card');
+  action.update({ ...harness.options(), item: '.card' });
+  assert.equal(harness.updateCount('todo'), 1);
+  action.destroy();
+});
+
 /** Two areas in one group whose options, including the item key, are recreated on every update. */
 function keyedAreas(platform: ReturnType<typeof fakePlatform>, group: () => string | { name: string } = () => ({ name: 'tasks' })) {
   type Keyed = Task & { code: string };
