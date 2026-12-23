@@ -1,0 +1,240 @@
+import { expect, test, type Page } from '@playwright/test';
+import { beginDrag, domIds, item, waitForFrameworkRender } from './helpers/drag.js';
+
+const markers = '[data-comins-sortable-placeholder], [data-comins-sortable-dragging], [data-comins-sortable-over], [data-comins-sortable-rejection]';
+
+function collectErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  return errors;
+}
+
+async function openVanilla(page: Page, query: string): Promise<string[]> {
+  const errors = collectErrors(page);
+  await page.goto(`/vanilla/?${query}`);
+  await page.waitForFunction(() => window.__patchFixture !== undefined);
+  return errors;
+}
+
+/** Checks the started item, termination reason, reported orders, DOM order and cleanup. */
+async function expectDrop(page: Page, errors: string[], start: string, orders: Record<string, string[]>, operation?: string): Promise<void> {
+  await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['dropped/drop']);
+  const { starts, changes } = await page.evaluate(() => window.__patchFixture!);
+  expect(starts).toEqual([start]);
+  expect(changes.map((change) => change.operation)).toEqual(operation === undefined ? [] : [operation]);
+  if (operation !== undefined) {
+    expect(Object.fromEntries(changes[0]!.orders.map((order) => [order.areaId, order.itemIds]))).toEqual(orders);
+  }
+  for (const [areaId, ids] of Object.entries(orders)) expect(await domIds(page, areaId)).toEqual(ids);
+  await expect(page.locator(markers)).toHaveCount(0);
+  expect(errors).toEqual([]);
+}
+
+test.describe('board whose columns and cards use different groups', () => {
+  test('a card reorders inside its column', async ({ page }) => {
+    const errors = await openVanilla(page, 'case=board');
+    const drag = await beginDrag(page, 'todo', 'c');
+    await drag.moveBefore('todo', 'a');
+    await drag.drop();
+    await expectDrop(page, errors, 'todo/c', { todo: ['c', 'a', 'b'] }, 'reorder');
+  });
+
+  test('a card transfers to another column', async ({ page }) => {
+    const errors = await openVanilla(page, 'case=board');
+    const drag = await beginDrag(page, 'todo', 'a');
+    await drag.moveBefore('done', 'y');
+    await drag.drop();
+    await expectDrop(page, errors, 'todo/a', { todo: ['b', 'c'], done: ['x', 'a', 'y', 'z'] }, 'transfer');
+    expect(await domIds(page, 'board')).toEqual(['todo', 'done']);
+  });
+
+  for (const [source, target, card, side] of [['todo', 'done', 'y', 0.9], ['done', 'todo', 'b', 0.1]] as const) {
+    test(`column ${source} moves while the pointer is over a card of ${target}`, async ({ page }) => {
+      const errors = await openVanilla(page, 'case=board');
+      const drag = await beginDrag(page, 'board', source, { handle: '[data-column-header]' });
+      const box = (await item(page, target, card).boundingBox())!;
+      const point = { x: box.x + box.width * side, y: box.y + box.height / 2 };
+      // The columns trade places as soon as the move is accepted, so record what is
+      // under the pointer when it arrives instead of looking after the layout changed.
+      await page.evaluate(() => document.addEventListener('pointermove', (event) => {
+        document.documentElement.dataset.testHitCard = document.elementFromPoint(event.clientX, event.clientY)
+          ?.closest('[data-card]')?.getAttribute('data-sortable-id') ?? '';
+      }, { capture: true, once: true }));
+      await page.mouse.move(point.x, point.y);
+      await expect(page.locator('html')).toHaveAttribute('data-test-hit-card', card);
+      await expect.poll(() => page.evaluate(() => Array.from(
+        document.querySelectorAll('[data-comins-sortable-area="board"] > :not([data-comins-sortable-dragging])'),
+        (element) => element.getAttribute('data-sortable-id') ?? 'placeholder',
+      ))).toEqual(source === 'todo' ? ['done', 'placeholder'] : ['placeholder', 'todo']);
+      await expect(page.locator('[data-comins-sortable-rejection]')).toHaveCount(0);
+      await drag.drop();
+      await expectDrop(page, errors, `board/${source}`, { board: ['done', 'todo'] }, 'reorder');
+      expect(await domIds(page, 'todo')).toEqual(['a', 'b', 'c']);
+      expect(await domIds(page, 'done')).toEqual(['x', 'y', 'z']);
+    });
+  }
+});
+
+test('a card list that takes every group can still refuse a column', async ({ page }) => {
+  const errors = await openVanilla(page, 'case=board&reject-columns');
+  const drag = await beginDrag(page, 'board', 'todo', { handle: '[data-column-header]' });
+  const box = (await item(page, 'done', 'y').boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2);
+  await expect(page.locator('[data-comins-sortable-rejection="not-accepted"]')).not.toHaveCount(0);
+  await drag.drop();
+  await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['rejected/not-accepted']);
+  expect(await page.evaluate(() => window.__patchFixture!.changes)).toEqual([]);
+  expect(await domIds(page, 'board')).toEqual(['todo', 'done']);
+  await expect(page.locator(markers)).toHaveCount(0);
+
+  const card = await beginDrag(page, 'todo', 'a');
+  await card.moveBefore('done', 'y');
+  await card.drop();
+  await expect.poll(() => domIds(page, 'done')).toEqual(['x', 'a', 'y', 'z']);
+  expect(errors).toEqual([]);
+});
+
+for (const contained of [false, true]) {
+  test(`positions written by the application during a drag survive later moves (contained=${contained})`, async ({ page }) => {
+    const errors = await openVanilla(page, 'case=list');
+    if (contained) await page.addStyleTag({ content: 'main { transform: translateX(10px); }' });
+    const source = item(page, 'list', 'a');
+    await source.evaluate((element) => { (element as HTMLElement).style.top = '5px'; });
+    const drag = await beginDrag(page, 'list', 'a');
+    // The values must differ from the ones that the drag wrote, or nobody can tell them apart.
+    const dragged = await source.evaluate((element) => {
+      const { style } = element as HTMLElement;
+      const before = [style.left, style.top];
+      style.left = '71px';
+      style.top = '73px';
+      return before;
+    });
+    expect(dragged).not.toContain('71px');
+    expect(dragged).not.toContain('73px');
+    await drag.moveBefore('list', 'd');
+    await drag.drop();
+    await expectDrop(page, errors, 'list/a', { list: ['b', 'c', 'a', 'd', 'e'] }, 'reorder');
+    expect(await source.evaluate((element) => {
+      const { left, top, transform, position, width } = (element as HTMLElement).style;
+      return { left, top, transform, position, width };
+    })).toEqual({ left: '71px', top: '73px', transform: '', position: '', width: '' });
+  });
+}
+
+for (const ending of ['drop', 'escape', 'elsewhere']) {
+  test(`focus that the application moves into the dragged item during the drag survives (${ending})`, async ({ page }) => {
+    const errors = await openVanilla(page, 'case=list');
+    const source = item(page, 'list', 'a');
+    await source.evaluate((element) => {
+      element.insertAdjacentHTML('beforeend', '<input id="inside">');
+      document.body.insertAdjacentHTML('beforeend', '<input id="outside">');
+    });
+    const drag = await beginDrag(page, 'list', 'a');
+    await drag.moveBefore('list', 'd');
+    // Nothing moves the pointer between this focus change and the end of the drag.
+    await page.locator('#inside').evaluate((input) => (input as HTMLElement).focus());
+    await expect(page.locator('#inside')).toBeFocused();
+    if (ending === 'elsewhere') await page.locator('#outside').evaluate((input) => (input as HTMLElement).focus());
+    if (ending === 'escape') await page.keyboard.press('Escape');
+    await drag.drop();
+    await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual([ending === 'escape' ? 'cancelled/escape' : 'dropped/drop']);
+    expect(await domIds(page, 'list')).toEqual(ending === 'escape' ? ['a', 'b', 'c', 'd', 'e'] : ['b', 'c', 'a', 'd', 'e']);
+    await expect(page.locator(ending === 'elsewhere' ? '#outside' : '#inside')).toBeFocused();
+    expect(errors).toEqual([]);
+  });
+}
+
+test.describe('items hidden with display: none', () => {
+  const all = ['a', 'b', 'c', 'd', 'e'];
+  for (const layout of ['column', 'row']) {
+    for (const hidden of [['a'], ['b'], ['c'], ['a', 'b']]) {
+      test(`${layout}: dragging e to the front with ${hidden.join(', ')} hidden`, async ({ page }) => {
+        const errors = await openVanilla(page, `case=hidden&hidden=${hidden.join(',')}${layout === 'row' ? '&row' : ''}`);
+        for (const id of hidden) await expect(item(page, 'list', id)).toBeHidden();
+        const visible = all.filter((id) => !hidden.includes(id));
+        const drag = await beginDrag(page, 'list', 'e');
+        await drag.moveBefore('list', visible[0]!);
+        await drag.drop();
+        const first = all.indexOf(visible[0]!);
+        await expectDrop(page, errors, 'list/e', {
+          list: [...all.slice(0, first), 'e', ...all.slice(first, -1)],
+        }, 'reorder');
+        for (const id of hidden) await expect(item(page, 'list', id)).toBeHidden();
+      });
+    }
+  }
+
+  test('releasing in place next to a hidden item reports no change', async ({ page }) => {
+    const errors = await openVanilla(page, 'case=hidden&hidden=d');
+    const drag = await beginDrag(page, 'list', 'e');
+    await drag.drop();
+    await expectDrop(page, errors, 'list/e', { list: all });
+  });
+});
+
+for (const mode of ['runes', 'legacy']) {
+  test.describe(`Svelte ${mode} component with inline action options`, () => {
+    async function open(page: Page): Promise<string[]> {
+      const errors = collectErrors(page);
+      await page.goto(`/svelte/?inline=${mode}`);
+      await page.waitForFunction(() => window.__inlineOptions !== undefined);
+      return errors;
+    }
+    async function expectState(page: Page, errors: string[], todo: string[], done: string[], changes: string[]): Promise<void> {
+      await expect.poll(() => page.evaluate(() => window.__inlineOptions!.state())).toEqual({
+        areas: { todo, done }, changes, after: changes.map(() => 'dropped/drop'),
+      });
+      await waitForFrameworkRender(page);
+      expect(await domIds(page, 'todo')).toEqual(todo);
+      expect(await domIds(page, 'done')).toEqual(done);
+      await expect(page.locator(markers)).toHaveCount(0);
+      expect(errors).toEqual([]);
+    }
+
+    test('transfers in both directions and reorders afterwards', async ({ page }) => {
+      const errors = await open(page);
+      const steps = [
+        ['todo', 'a', 'done', 'd', ['b'], ['c', 'a', 'd'], 'transfer'],
+        ['done', 'c', 'todo', 'b', ['c', 'b'], ['a', 'd'], 'transfer'],
+        ['done', 'd', 'done', 'a', ['c', 'b'], ['d', 'a'], 'reorder'],
+      ] as const;
+      const changes: string[] = [];
+      for (const [from, id, to, before, todo, done, operation] of steps) {
+        const drag = await beginDrag(page, from, id);
+        await drag.moveBefore(to, before);
+        await drag.drop();
+        changes.push(operation);
+        await expectState(page, errors, [...todo], [...done], changes);
+      }
+    });
+
+    test('items exchanged by the application stay draggable', async ({ page }) => {
+      const errors = await open(page);
+      await page.locator('[data-test-exchange]').click();
+      await expectState(page, errors, ['b', 'c'], ['d', 'a'], []);
+      const drag = await beginDrag(page, 'todo', 'c');
+      await drag.moveBefore('done', 'a');
+      await drag.drop();
+      await expectState(page, errors, ['b'], ['d', 'c', 'a'], ['transfer']);
+    });
+
+    test('an unrelated update during a drag keeps the drag', async ({ page }) => {
+      const errors = await open(page);
+      const drag = await beginDrag(page, 'todo', 'a');
+      await page.locator('[data-test-render]').evaluate((button) => (button as HTMLButtonElement).click());
+      await expect(page.locator('[data-test-render]')).toHaveText('Rendered 1');
+      await drag.moveBefore('done', 'd');
+      // The accept that ran belongs to the options of the latest render, so the action updated.
+      expect(await page.evaluate(() => window.__inlineOptions!.acceptedBy())).toBe(1);
+      await drag.drop();
+      await expectState(page, errors, ['b'], ['c', 'a', 'd'], ['transfer']);
+    });
+  });
+}
+
+declare global {
+  interface Window {
+    __patchFixture?: { changes: { operation: string; orders: { areaId: string; itemIds: string[] }[] }[]; starts: string[]; after: string[] };
+    __inlineOptions?: { acceptedBy(): number; state(): { areas: Record<'todo' | 'done', string[]>; changes: string[]; after: string[] } };
+  }
+}

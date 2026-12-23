@@ -1,0 +1,86 @@
+import { createSortable } from '../../src/index.js';
+import type { AfterDragResult, SortableChange } from '../../src/core.js';
+
+/**
+ * Regression fixtures selected with `?case=board` and `?case=hidden`.
+ * `?case=list` is a plain list for observing clicks.
+ */
+const record: { changes: { operation: string; orders: SortableChange['orders'] }[]; starts: string[]; after: string[] } = {
+  changes: [], starts: [], after: [],
+};
+const callbacks = {
+  onDragStart: (context: { source: { areaId: string }; itemId: string | number }) => {
+    record.starts.push(`${context.source.areaId}/${context.itemId}`);
+  },
+  onChange: (change: SortableChange) => { record.changes.push({ operation: change.operation, orders: change.orders }); },
+  onAfterDrag: (result: AfterDragResult) => { record.after.push(`${result.status}/${result.reason}`); },
+};
+
+function element(tag: string, attributes: Record<string, string>, text = ''): HTMLElement {
+  const created = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) created.setAttribute(name, value);
+  created.textContent = text;
+  return created;
+}
+
+/**
+ * Columns sort in one group while the cards inside them sort in another.
+ * With `reject-columns` a card list takes every group but its accept refuses columns.
+ */
+function mountBoard(app: Element, query: URLSearchParams): void {
+  const board = element('div', { 'data-test-board': '', style: 'display:flex;align-items:flex-start;gap:16px' });
+  const lists = Object.entries({ todo: ['a', 'b', 'c'], done: ['x', 'y', 'z'] }).map(([columnId, cardIds]) => {
+    const column = element('section', { 'data-column': '', 'data-sortable-id': columnId, style: 'width:200px' });
+    const list = element('div', { 'data-test-list': columnId });
+    for (const id of cardIds) list.append(element('div', { 'data-card': '', 'data-sortable-id': id }, id));
+    column.append(element('h2', { 'data-column-header': '' }, columnId), list);
+    board.append(column);
+    return { columnId, list };
+  });
+  app.append(board);
+  const sortable = createSortable(board, {
+    areaId: 'board', group: 'columns', item: ':scope > [data-column]', direction: 'horizontal', ...callbacks,
+  });
+  for (const { columnId, list } of lists) {
+    sortable.registerArea(list, {
+      areaId: columnId, item: ':scope > [data-card]', parent: { areaId: 'board', itemId: columnId },
+      ...(query.has('reject-columns')
+        ? { group: { name: 'cards', put: true }, accept: (context) => context.source.areaId !== 'board' }
+        : { group: 'cards' }),
+    });
+  }
+}
+
+/**
+ * `hidden` is a comma-separated list of items that are filtered out with display: none.
+ * `link` makes each item itself a link that contains the drag handle.
+ */
+function mountList(app: Element, query: URLSearchParams): void {
+  const hidden = new Set((query.get('hidden') ?? '').split(','));
+  const horizontal = query.has('row');
+  const list = element('div', { style: horizontal ? 'display:flex;gap:12px' : '' });
+  for (const id of ['a', 'b', 'c', 'd', 'e']) {
+    const card = query.has('link')
+      ? element('a', { 'data-sortable-id': id, href: `#opened-${id}`, style: 'display:block' })
+      : element('div', { 'data-sortable-id': id }, id);
+    if (query.has('link')) card.append(element('span', { 'data-test-handle': '' }, `:: ${id}`));
+    if (horizontal) card.style.width = '80px';
+    if (hidden.has(id)) card.style.display = 'none';
+    list.append(card);
+  }
+  app.append(list);
+  createSortable(list, {
+    areaId: 'list', item: ':scope > [data-sortable-id]', animation: Number(query.get('animation') ?? 0),
+    ...(query.has('link') ? { handle: '[data-test-handle]' } : {}), ...callbacks,
+  });
+}
+
+export function mountPatchFixture(app: Element, query: URLSearchParams): void {
+  if (query.get('case') === 'board') mountBoard(app, query);
+  else mountList(app, query);
+  window.__patchFixture = record;
+}
+
+declare global {
+  interface Window { __patchFixture?: typeof record }
+}

@@ -33,6 +33,11 @@ scope를 제공하지 않으면 area 하나만 포함하는 private scope를 소
 action 사이의 이동, Root lifecycle callback, 하나의 atomic `onChange`가 필요하면
 `createSortableScope`를 생성해 같은 `scope`를 전달합니다.
 
+0.1.9 이후 버전에서는 `itemKey` 함수를 포함한 option을 갱신할 때마다 인라인으로 새로
+만들어도 됩니다. 단, 같은 ID를 반환해야 합니다. 바뀐 `itemKey`가 중복 ID를 만들면
+갱신할 때 `DUPLICATE_ITEM_ID` 오류가 발생합니다. React와 Vue 어댑터도 바뀐 `itemKey`를
+같은 방식으로 확인합니다.
+
 기본 item selector는 host의 직접 자식 전체입니다. host에 비정렬 자식도 있다면
 `item`을 별도로 지정합니다.
 

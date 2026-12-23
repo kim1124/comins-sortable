@@ -13,7 +13,7 @@ import type {
   SortableDragOverlayOptions,
 } from '../core/model.js';
 import type { FrameworkAreaBinding } from '../framework/bindings.js';
-import { createPositionalItemIdReader, resolveItemId } from '../framework/item-key.js';
+import { createPositionalItemIdReader, itemKeyChanged, rememberItemKey, resolveItemId, type ItemKeyUse } from '../framework/item-key.js';
 import type { VueSortableController } from './context.js';
 
 export interface VueAreaLifecycleProps<T> {
@@ -59,7 +59,10 @@ export function createVueAreaLifecycle<T>(options: {
   let ownsController = false;
   let unregister: (() => void) | null = null;
   let registeredOptions: SortableAreaOptions | null = null;
-  const readItemId = itemIdForElement(() => element, () => props);
+  const createReader = () => itemIdForElement(() => element, () => props);
+  let readItemId = createReader();
+  // Vue mutates one props object, so keep what the last applied key was.
+  let appliedKey = rememberItemKey(keyUse(props));
 
   const ensureController = (): VueSortableController<T> => {
     if (controller !== null) return controller;
@@ -88,18 +91,29 @@ export function createVueAreaLifecycle<T>(options: {
       if (areaChanged) {
         disposeRegistration();
         register();
+        appliedKey = rememberItemKey(keyUse(props));
         return;
       }
+      const previousReader = readItemId;
+      const keyChanged = itemKeyChanged(appliedKey, keyUse(props));
+      // Core validates IDs only when the reader changes, so replace it with the key.
+      if (keyChanged) readItemId = createReader();
       const nextOptions = areaOptions(props, readItemId);
       if (unregister !== null && registeredOptions !== null) {
-        if (!sameOptions(registeredOptions, nextOptions)) {
-          ensureController().updateArea(props.areaId, nextOptions);
+        if (keyChanged || !sameOptions(registeredOptions, nextOptions)) {
+          try {
+            ensureController().updateArea(props.areaId, nextOptions);
+          } catch (error) {
+            readItemId = previousReader;
+            throw error;
+          }
           registeredOptions = nextOptions;
         } else if (nextOptions.animation !== false && nextOptions.animation !== undefined) {
           ensureController().refreshArea?.(props.areaId);
         }
       }
       register();
+      appliedKey = rememberItemKey(keyUse(props));
     },
     setElement(nextElement) {
       if (element === nextElement) return;
@@ -117,6 +131,10 @@ export function createVueAreaLifecycle<T>(options: {
       this.setElement(null);
     },
   };
+}
+
+function keyUse<T>({ modelValue, itemKey }: VueAreaLifecycleProps<T>): ItemKeyUse<T> {
+  return { items: modelValue, itemKey };
 }
 
 function createBinding<T>(

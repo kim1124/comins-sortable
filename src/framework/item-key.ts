@@ -21,6 +21,34 @@ export function resolveItemId<T>(item: T, itemKey: ItemKey<T>): SortableId {
   return value;
 }
 
+export interface ItemKeyUse<T> {
+  items: readonly T[];
+  itemKey: ItemKey<T>;
+}
+
+/** Keeps the key together with the items it was last used for. Owners can mutate either in place. */
+export function rememberItemKey<T>({ items, itemKey }: ItemKeyUse<T>): ItemKeyUse<T> {
+  return { items: typeof itemKey === 'function' ? [...items] : items, itemKey };
+}
+
+/**
+ * An inline key function is new on every update, so compare the IDs that it yields.
+ * The previous function can close over its own list: ask it only about those items.
+ */
+export function itemKeyChanged<T>(previous: ItemKeyUse<T>, next: ItemKeyUse<T>): boolean {
+  if (previous.itemKey === next.itemKey) return false;
+  const known = typeof previous.itemKey === 'function' ? new Set(previous.items) : null;
+  try {
+    return next.items.some((item) => (
+      (known === null || known.has(item))
+      && resolveItemId(item, previous.itemKey) !== resolveItemId(item, next.itemKey)
+    ));
+  } catch {
+    // Let the Core validation report an ID that cannot be read.
+    return true;
+  }
+}
+
 export function createPositionalItemIdReader<T>(
   getArea: () => HTMLElement | null,
   getElements: (area: HTMLElement) => readonly Element[],

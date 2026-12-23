@@ -499,3 +499,36 @@ test('Vue lifecycle compares and forwards renderer functions without registratio
   assert.equal(updates[1]?.dragOverlay?.render, second);
   lifecycle.dispose();
 });
+
+for (const inline of [true, false]) test(`Vue reports an item key change that duplicates an ID of another area (inline group=${inline})`, () => {
+  type Keyed = Task & { code: string };
+  const platform = fakePlatform();
+  const controller = createVueSortableController<Keyed>({
+    getRootOptions: () => ({}),
+    createScope: (options) => createSortableScopeInternal(options, platform),
+  });
+  const mount = (areaId: string, modelValue: Keyed[]) => {
+    const element = fakeElement('UL', { ownerDocument: platform.document });
+    modelValue.forEach(() => element.appendChild(fakeElement('LI', {
+      ownerDocument: platform.document, attributes: { 'data-comins-sortable-item': '' },
+    })));
+    // Vue mutates one props object, so the previous key is gone once the update hook runs.
+    const props = {
+      areaId, modelValue, itemKey: 'id' as 'id' | 'code' | ((item: Keyed) => string), group: { name: 'tasks' } as string | { name: string },
+    };
+    if (!inline) props.group = 'tasks';
+    const lifecycle = createVueAreaLifecycle<Keyed>({ controller, props: () => props, emitModelValue: () => undefined });
+    lifecycle.setElement(element as unknown as HTMLElement);
+    return (itemKey: typeof props.itemKey) => {
+      props.itemKey = itemKey;
+      if (inline) props.group = { name: 'tasks' };
+      lifecycle.update(props);
+    };
+  };
+  const updateTodo = mount('todo', [{ id: 'a', code: 'x' }]);
+  mount('done', [{ id: 'x', code: 'y' }]);
+  assert.throws(() => updateTodo('code'), hasCode('DUPLICATE_ITEM_ID'));
+  assert.throws(() => updateTodo((item) => item.code), hasCode('DUPLICATE_ITEM_ID'));
+  updateTodo((item) => item.id);
+  controller.destroy();
+});

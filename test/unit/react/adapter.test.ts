@@ -732,3 +732,123 @@ test('React lifecycle compares and forwards renderer functions without registrat
   assert.equal(updates[1]?.dragOverlay?.render, second);
   lifecycle.dispose();
 });
+
+test('an inline option update survives siblings whose new DOM is not in their props yet', () => {
+  const platform = fakePlatform();
+  const errors: unknown[] = [];
+  const controller = createReactSortableController<Task>({
+    getRootProps: () => ({ onError: (error) => errors.push(error) }),
+    createScope: (options) => createSortableScopeInternal(options, platform),
+  });
+  const item = () => fakeElement('DIV', {
+    ownerDocument: platform.document, attributes: { 'data-comins-sortable-item': '' },
+  });
+  const areas = { todo: fakeElement('DIV', { ownerDocument: platform.document }), done: fakeElement('DIV', { ownerDocument: platform.document }) };
+  const items: Record<'todo' | 'done', readonly Task[]> = { todo: [{ id: 'a' }, { id: 'b' }], done: [{ id: 'c' }] };
+  const props = (areaId: 'todo' | 'done') => ({
+    areaId, group: { name: 'tasks' }, items: items[areaId], itemKey: 'id' as const, accept: () => true, onItemsChange: () => undefined,
+  });
+  for (const areaId of ['todo', 'done'] as const) items[areaId].forEach(() => areas[areaId].appendChild(item()));
+  const lifecycles = (['todo', 'done'] as const).map((areaId) => {
+    const lifecycle = createReactAreaLifecycle<Task>({ controller, props: props(areaId) });
+    lifecycle.setElement(areas[areaId] as unknown as HTMLElement);
+    return { areaId, lifecycle };
+  });
+
+  // React replaces the DOM of both areas before it runs their layout effects in order.
+  items.todo = [{ id: 'b' }];
+  items.done = [{ id: 'c' }, { id: 'a' }];
+  areas.done.appendChild(areas.todo.fixtureChildren[0]!);
+  for (const { areaId, lifecycle } of lifecycles) lifecycle.update(props(areaId));
+
+  const source = areas.todo.fixtureChildren[0]!;
+  const start = pointer({ clientX: 0, clientY: 0, target: source });
+  platform.setHits([source, areas.todo]);
+  areas.todo.dispatch('pointerdown', start);
+  platform.dispatchDocument('pointermove', { ...start, clientX: 10 });
+  platform.flushFrame();
+  assert.equal(source.hasAttribute('data-comins-sortable-dragging'), true);
+  assert.deepEqual(errors, []);
+  controller.destroy();
+});
+
+test('React areas read committed items before any area changes its group', () => {
+  const platform = fakePlatform();
+  const area = () => fakeElement('UL', { ownerDocument: platform.document });
+  const appendItem = (element: ReturnType<typeof area>) => element.appendChild(fakeElement('LI', {
+    ownerDocument: platform.document, attributes: { 'data-comins-sortable-item': '' },
+  }));
+  const mount = () => {
+    const controller = createReactSortableController<Task>({
+      getRootProps: () => ({}),
+      createScope: (options) => createSortableScopeInternal(options, platform),
+    });
+    const props = (areaId: string, items: readonly Task[], name: string) => ({
+      areaId, items, itemKey: 'id' as const, onItemsChange: () => undefined, group: { name, pull: 'copy' as const },
+    });
+    const [sourceElement, destinationElement] = [area(), area()];
+    appendItem(sourceElement);
+    const source = createReactAreaLifecycle({ controller, props: props('a', [{ id: 't1' }], 'g') });
+    const destination = createReactAreaLifecycle({ controller, props: props('b', [], 'g') });
+    source.setElement(areaElement(sourceElement));
+    destination.setElement(areaElement(destinationElement));
+    // React has already mutated the DOM; the source area is the first to run effects.
+    appendItem(destinationElement);
+    return {
+      controller, source, destination,
+      nextSource: props('a', [{ id: 't1' }], 'renamed'), nextDestination: props('b', [{ id: 'added' }], 'renamed'),
+    };
+  };
+
+  const unsynced = mount();
+  assert.throws(() => unsynced.source.update(unsynced.nextSource), hasCode('INVALID_ELEMENT'));
+  unsynced.controller.destroy();
+
+  const synced = mount();
+  synced.source.sync(synced.nextSource);
+  synced.destination.sync(synced.nextDestination);
+  synced.source.update(synced.nextSource);
+  synced.destination.update(synced.nextDestination);
+  synced.controller.destroy();
+});
+
+test('React lifecycle still detects changes in props that were synced first', () => {
+  const calls: string[] = [];
+  const lifecycle = createReactAreaLifecycle({ controller: lifecycleController(calls), props: todoProps() });
+  lifecycle.setElement(areaElement(fakeElement('DIV')));
+  const next = { ...todoProps(), areaId: 'renamed' };
+  lifecycle.sync(next);
+  lifecycle.update(next);
+  assert.deepEqual(calls, ['register:todo', 'unregister:todo', 'register:renamed']);
+});
+
+for (const inline of [true, false]) test(`React reports an item key change that duplicates an ID of another area (inline group=${inline})`, () => {
+  type Keyed = Task & { code: string };
+  const platform = fakePlatform();
+  const controller = createReactSortableController<Keyed>({
+    getRootProps: () => ({}),
+    createScope: (options) => createSortableScopeInternal(options, platform),
+  });
+  const mount = (areaId: string, items: readonly Keyed[]) => {
+    const element = fakeElement('UL', { ownerDocument: platform.document });
+    items.forEach(() => element.appendChild(fakeElement('LI', {
+      ownerDocument: platform.document, attributes: { 'data-comins-sortable-item': '' },
+    })));
+    const props = (itemKey: 'id' | 'code' | ((item: Keyed) => string)) => ({
+      areaId, items, itemKey, group: inline ? { name: 'tasks' } : 'tasks', onItemsChange: () => undefined,
+    });
+    const lifecycle = createReactAreaLifecycle<Keyed>({ controller, props: props('id') });
+    lifecycle.setElement(areaElement(element));
+    return (itemKey: Parameters<typeof props>[0]) => {
+      const next = props(itemKey);
+      lifecycle.sync(next);
+      lifecycle.update(next);
+    };
+  };
+  const updateTodo = mount('todo', [{ id: 'a', code: 'x' }]);
+  mount('done', [{ id: 'x', code: 'y' }]);
+  assert.throws(() => updateTodo('code'), hasCode('DUPLICATE_ITEM_ID'));
+  assert.throws(() => updateTodo((item) => item.code), hasCode('DUPLICATE_ITEM_ID'));
+  updateTodo((item) => item.id);
+  controller.destroy();
+});

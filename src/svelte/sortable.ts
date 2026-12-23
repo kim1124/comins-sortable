@@ -13,7 +13,9 @@ import type {
   SortableDragOverlayOptions,
 } from '../core/model.js';
 import type { FrameworkAreaBinding } from '../framework/bindings.js';
-import { createPositionalItemIdReader, resolveItemId } from '../framework/item-key.js';
+import {
+  createPositionalItemIdReader, itemKeyChanged, rememberItemKey, resolveItemId, type ItemKeyUse,
+} from '../framework/item-key.js';
 import {
   controllerForScope,
   createSortableScope,
@@ -63,6 +65,8 @@ interface ActionState<T> {
   scope: SvelteSortableScope<T> | null;
   ownsScope: boolean;
   createScope: (() => SvelteSortableScope<T>) | null;
+  readItemId: ((element: Element) => SortableId) | null;
+  appliedKey: ItemKeyUse<T>;
   unregister: (() => void) | null;
   registeredOptions: SortableAreaOptions | null;
 }
@@ -100,6 +104,8 @@ export function createSvelteSortableAction<T>(
     scope: initialScope,
     ownsScope: ownsInitialScope,
     createScope,
+    readItemId: null,
+    appliedKey: rememberItemKey(initialOptions),
     unregister: null,
     registeredOptions: null,
   };
@@ -151,9 +157,12 @@ function updateAction<T>(state: ActionState<T>, nextOptions: SvelteSortableOptio
     transition(state, nextOptions, scopeChanged);
     return;
   }
+  const currentReader = state.readItemId;
+  // Core validates IDs only when the reader changes, so replace it with the key.
+  if (itemKeyChanged(state.appliedKey, nextOptions)) state.readItemId = null;
   const nextAreaOptions = areaOptionsFor(state, nextOptions);
   const areaOptionsChanged = state.registeredOptions !== null
-    && !sameOptions(state.registeredOptions, nextAreaOptions);
+    && (state.readItemId !== currentReader || !sameOptions(state.registeredOptions, nextAreaOptions));
   const itemsChanged = currentOptions.items !== nextOptions.items;
   state.options = nextOptions;
   if (areaOptionsChanged) {
@@ -162,11 +171,13 @@ function updateAction<T>(state: ActionState<T>, nextOptions: SvelteSortableOptio
       state.registeredOptions = nextAreaOptions;
     } catch (error) {
       state.options = currentOptions;
+      state.readItemId = currentReader;
       throw error;
     }
   } else if (itemsChanged && nextAreaOptions.animation !== false && nextAreaOptions.animation !== undefined) {
     controllerForScope(requireScope(state.scope)).refreshArea?.(currentOptions.areaId);
   }
+  state.appliedKey = rememberItemKey(nextOptions);
 }
 
 function transition<T>(
@@ -199,6 +210,7 @@ function transition<T>(
     }
     if (previousOwnsScope && previousScope !== candidateScope) previousScope.destroy();
     state.options = nextOptions;
+    state.appliedKey = rememberItemKey(nextOptions);
     state.scope = candidateScope;
     state.ownsScope = ownsCandidateScope;
     state.unregister = candidateRegistration.unregister;
@@ -268,7 +280,8 @@ function areaOptionsFor<T>(
   state: ActionState<T>,
   options: SvelteSortableOptions<T>,
 ): SortableAreaOptions {
-  return toAreaOptions(options, itemIdForElement(() => requireNode(state), () => bindingOptions(state)));
+  state.readItemId ??= itemIdForElement(() => requireNode(state), () => bindingOptions(state));
+  return toAreaOptions(options, state.readItemId);
 }
 
 function requireNode<T>(state: ActionState<T>): HTMLElement {
@@ -287,6 +300,8 @@ function clearState<T>(state: ActionState<T>): void {
   state.pendingOptions = null;
   state.scope = null;
   state.createScope = null;
+  state.readItemId = null;
+  state.appliedKey = { items: [], itemKey: () => '' };
   state.unregister = null;
   state.registeredOptions = null;
   state.ownsScope = false;

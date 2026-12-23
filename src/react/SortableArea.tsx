@@ -2,6 +2,7 @@ import {
   cloneElement,
   createElement,
   useContext,
+  useInsertionEffect,
   useMemo,
   useLayoutEffect,
 } from 'react';
@@ -70,6 +71,11 @@ export function SortableArea<T>(props: SortableAreaProps<T>): ReactElement {
     createController: () => createReactSortableController<T>({ getRootProps: () => ({}) }),
     props,
   }), [rootController]);
+  // Core validates every area while updating one. React runs all insertion effects
+  // of a commit before its layout effects, so each area reads committed items first.
+  useInsertionEffect(() => {
+    lifecycle.sync(props);
+  }, [lifecycle, props]);
   useLayoutEffect(() => {
     lifecycle.update(props);
   }, [lifecycle, props]);

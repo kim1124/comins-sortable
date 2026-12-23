@@ -112,6 +112,13 @@ Core는 수락한 마우스 정렬 입력이 진행되는 동안만 브라우저
 group이 들어올 수 있는지 제한합니다. `disabled`는 runtime에 source 또는
 destination Area를 차단하며 해당 owner의 활성 drag도 취소합니다.
 
+중첩된 area는 서로 다른 group을 쓸 수 있습니다. 컬럼을 정렬하는 보드와 각 컬럼 안의
+카드 목록이 그 예입니다. 0.1.9 이후 버전에서는 안쪽 area의 group 이름이 끌고 있는
+item의 group과 다르고 `put`도 그 item을 받지 않으면, 안쪽 area를 건너뛰고 바깥 area가
+이동을 처리합니다. 안쪽 group이 item을 받는 경우에는 그 area가 비활성이거나 `accept`가
+`false`를 반환하면 이동을 거부합니다. 컬럼이 카드 목록 위를 지나가게 하려면 `accept`에서
+컬럼을 거부하지 말고 카드 목록의 group 이름을 다르게 지정합니다.
+
 거부된 destination 또는 같은 Host 안의 비정렬 형제를 가리키는 동안 대상과 drag
 preview에는 `data-comins-sortable-rejection`이 설정됩니다. 기본 `styles.css`는 빨간
 outline과 `not-allowed` cursor를 제공하며

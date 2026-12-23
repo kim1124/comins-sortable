@@ -13,7 +13,7 @@ import type {
   SortableDragOverlayOptions,
 } from '../core/model.js';
 import type { FrameworkAreaBinding } from '../framework/bindings.js';
-import { createPositionalItemIdReader, resolveItemId } from '../framework/item-key.js';
+import { createPositionalItemIdReader, itemKeyChanged, resolveItemId } from '../framework/item-key.js';
 import type { ReactSortableController } from './context.js';
 
 export interface ReactAreaLifecycleProps<T> {
@@ -43,6 +43,8 @@ export interface ReactAreaLifecycleProps<T> {
 }
 
 export interface ReactAreaLifecycle<T> {
+  /** Publish committed props to readers without updating the Core registration. */
+  sync(props: ReactAreaLifecycleProps<T>): void;
   update(props: ReactAreaLifecycleProps<T>): void;
   setElement(element: HTMLElement | null): void;
   dispose(): void;
@@ -54,12 +56,15 @@ export function createReactAreaLifecycle<T>(options: {
   props: ReactAreaLifecycleProps<T>;
 }): ReactAreaLifecycle<T> {
   let props = options.props;
+  // `props` may already be synced; compare changes with the last applied props.
+  let appliedProps = options.props;
   let element: HTMLElement | null = null;
   let controller = options.controller ?? null;
   let ownsController = false;
   let unregister: (() => void) | null = null;
   let registeredOptions: SortableAreaOptions | null = null;
-  const readItemId = itemIdForElement(() => element, () => props);
+  const createReader = () => itemIdForElement(() => element, () => props);
+  let readItemId = createReader();
 
   const ensureController = (): ReactSortableController<T> => {
     if (controller !== null) {
@@ -90,19 +95,34 @@ export function createReactAreaLifecycle<T>(options: {
   };
 
   return {
-    update(nextProps) {
-      const areaChanged = props.areaId !== nextProps.areaId;
-      const itemsChanged = props.items !== nextProps.items;
+    sync(nextProps) {
       props = nextProps;
+    },
+    update(nextProps) {
+      const areaChanged = appliedProps.areaId !== nextProps.areaId;
+      const itemsChanged = appliedProps.items !== nextProps.items;
+      const keyChanged = itemKeyChanged(appliedProps, nextProps);
+      const previousProps = appliedProps;
+      props = nextProps;
+      appliedProps = nextProps;
       if (areaChanged) {
         disposeRegistration();
         register();
         return;
       }
+      const previousReader = readItemId;
+      // Core validates IDs only when the reader changes, so replace it with the key.
+      if (keyChanged) readItemId = createReader();
       const nextOptions = areaOptions(props, readItemId);
       if (unregister !== null && registeredOptions !== null) {
-        if (!sameOptions(registeredOptions, nextOptions)) {
-          ensureController().updateArea(props.areaId, nextOptions);
+        if (keyChanged || !sameOptions(registeredOptions, nextOptions)) {
+          try {
+            ensureController().updateArea(props.areaId, nextOptions);
+          } catch (error) {
+            readItemId = previousReader;
+            appliedProps = previousProps;
+            throw error;
+          }
           registeredOptions = nextOptions;
         } else if (itemsChanged && nextOptions.animation !== false && nextOptions.animation !== undefined) {
           const currentController = ensureController();

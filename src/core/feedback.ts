@@ -27,10 +27,14 @@ const FEEDBACK_PROPERTIES = [
 
 type FeedbackProperty = (typeof FEEDBACK_PROPERTIES)[number];
 
+const MOVED_PROPERTIES = ['left', 'top', 'transform'] as const;
+
 export interface SortableFeedback {
   readonly placeholder: Element;
   render(): void;
   update?(context: Omit<SortableFeedbackContext, 'container'>): void;
+  /** Note the focus inside the source before a change can reinsert it. */
+  rememberFocus(): void;
   move(pointer: PointerSnapshot): void;
   place(parent: Element, before: Element | null): void;
   clear(): void;
@@ -80,11 +84,20 @@ export function createFeedback(
   const rejectionAttribute = source.getAttribute('data-comins-sortable-rejection');
   const originalParent = source.parentElement;
   const originalNext = source.nextSibling;
-  const activeElement = source.ownerDocument.activeElement;
-  const focusTarget = activeElement !== null && source.contains(activeElement)
-    ? activeElement
-    : null;
+  let focusTarget: Element | null = null;
+  // Reinserting the source drops the focus inside it, so remember the latest one.
+  const rememberFocus = (): void => {
+    const focused = source.ownerDocument.activeElement;
+    if (focused !== null && source.contains(focused)) focusTarget = focused;
+  };
+  rememberFocus();
   let disposed = false;
+  // The value feedback last wrote for each source property. A different current value
+  // was written by the application meanwhile and must survive cleanup.
+  const writtenStyles = {} as Record<FeedbackProperty, string>;
+  const rememberWrittenStyles = (properties: readonly FeedbackProperty[]): void => {
+    for (const property of properties) writtenStyles[property] = styledSource.style[property];
+  };
 
   placeholder.classList.add('comins-sortable__placeholder');
   for (const className of placeholderClassNames(options.className)) {
@@ -134,6 +147,7 @@ export function createFeedback(
   }
 
   const moveFixed = fixedLayout === null ? null : fixedFeedbackMover(styledDragElement, rect, detachedPreview);
+  rememberWrittenStyles(FEEDBACK_PROPERTIES);
 
   const renderers: Array<{ render: SortableFeedbackRenderer; container: HTMLElement; handle?: SortableFeedbackHandle }> = [];
   const addRenderer = (host: Element, render: SortableFeedbackRenderer | undefined): void => {
@@ -174,7 +188,9 @@ export function createFeedback(
     }
     if (mode === 'move') {
       for (const property of FEEDBACK_PROPERTIES) {
-        styledSource.style[property] = originalStyles[property];
+        if (styledSource.style[property] === writtenStyles[property]) {
+          styledSource.style[property] = originalStyles[property];
+        }
       }
       if (hadDraggingAttribute) {
         source.setAttribute('data-comins-sortable-dragging', draggingAttribute ?? '');
@@ -187,8 +203,11 @@ export function createFeedback(
         source.removeAttribute('data-comins-sortable-rejection');
       }
     }
-    if (isFocusable(focusTarget)) {
-      focusTarget.focus();
+    // Return focus only when moving the source dropped it. Focus that the application
+    // or the user placed elsewhere during the drag stays there.
+    const focused = source.ownerDocument.activeElement;
+    if (isFocusable(focusTarget) && (focused === null || focused === source.ownerDocument.body)) {
+      focusTarget.focus({ preventScroll: true });
     }
     if (errors.length > 0) throw errors[0];
   };
@@ -223,9 +242,19 @@ export function createFeedback(
         renderer.handle?.update?.(contextFor(renderer.container));
       }
     },
+    rememberFocus,
     move(pointer) {
+      if (!detachedPreview) {
+        // Moving records the current values as written, so first keep what the
+        // application wrote since the last move as the value to restore.
+        for (const property of MOVED_PROPERTIES) {
+          const value = styledSource.style[property];
+          if (value !== writtenStyles[property]) originalStyles[property] = value;
+        }
+      }
       if (moveFixed !== null) moveFixed(pointer.deltaX, pointer.deltaY);
       else styledDragElement.style.transform = `translate(${pointer.deltaX}px, ${pointer.deltaY}px)`;
+      if (!detachedPreview) rememberWrittenStyles(MOVED_PROPERTIES);
     },
     place(parent, before) {
       parent.insertBefore(placeholder, before);
@@ -247,6 +276,7 @@ export function createFeedback(
       }
     },
     rollback() {
+      rememberFocus();
       // Roll back only within the source/destination owned by this gesture.
       // The consumer may have relocated the source while handling onChange.
       const currentParent = source.parentElement;
@@ -300,6 +330,6 @@ function asStyledElement(element: Element): StyledElement {
   return element as StyledElement;
 }
 
-function isFocusable(element: Element | null): element is Element & { focus(): void } {
+function isFocusable(element: Element | null): element is Element & { focus(options?: FocusOptions): void } {
   return element !== null && 'focus' in element && typeof element.focus === 'function';
 }

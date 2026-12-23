@@ -22,7 +22,12 @@ export class AreaRegistry {
     return this.areas.size;
   }
 
-  register(area: RegisteredArea): () => void {
+  /**
+   * Pass `validateItems: false` when only options change. Frameworks update areas
+   * one by one, so a sibling can briefly hold new DOM with its previous model or
+   * still hold an item that already moved. Activation validates all areas again.
+   */
+  register(area: RegisteredArea, validateItems = true): () => void {
     if (this.areas.has(area.areaId)) {
       throw new SortableError('DUPLICATE_AREA_ID');
     }
@@ -35,7 +40,7 @@ export class AreaRegistry {
       throw new SortableError('INVALID_ELEMENT');
     }
 
-    this.validateItemIds([...this.areas.values(), area]);
+    if (validateItems) this.validateItemIds([...this.areas.values(), area]);
     this.areas.set(area.areaId, area);
     this.elements.set(area.element, area);
     this.ownerDocument = document;
