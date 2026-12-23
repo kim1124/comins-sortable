@@ -154,11 +154,22 @@ for (const [name, click] of [
 
 test('a click of another pointer right after the drop runs and keeps the guard', () => {
   const fixture = scopeFixture();
-  fixture.drop('todo', 0, 'todo', 1);
+  fixture.begin('todo', 0);
+  fixture.area('todo').dispatch('pointerdown', pointer({ pointerId: 2, isPrimary: false, target: fixture.item('todo', 1) }));
+  fixture.release();
   assert.equal(clickStopped(fixture, { pointerId: 2 }), false);
   assert.equal(clickStopped(fixture, { pointerId: 1 }), true);
   fixture.scope.destroy();
 });
+
+for (const pointerId of [-1, 0, 7]) {
+  test(`the drag click is stopped when a browser reports it with pointer ID ${pointerId}`, () => {
+    const fixture = scopeFixture();
+    fixture.drop('todo', 0, 'todo', 1);
+    assert.equal(clickStopped(fixture, { pointerId }), true);
+    fixture.scope.destroy();
+  });
+}
 
 for (const [name, act] of [
   ['Enter', (fixture: ScopeFixture) => fixture.area('todo').dispatch('keydown', { key: 'Enter' })],

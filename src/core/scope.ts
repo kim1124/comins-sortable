@@ -395,10 +395,11 @@ export function createSortableScopeInternal(
   // example with Escape; without a release in an area no click of the drag can reach one.
   let dragClick: 'held' | number | null = null;
   let dragPointerId: number | null = null;
-
+  let otherPointerId: number | null = null;
   let releasedPointerId: number | null = null;
 
   const forgetDragClick = (event: PointerEvent): void => {
+    if (event.pointerId !== dragPointerId) otherPointerId = event.pointerId;
     // `active` outlives the drop until the change is verified, so ask the sensor instead.
     if (attempt !== null) return;
     // After Escape the pointer of the drag can still be down while another one is pressed.
@@ -425,9 +426,9 @@ export function createSortableScopeInternal(
     if (dragClick === null || event.isTrusted === false) return;
     // The click of the drag comes after its release. Until then other clicks just run.
     if (attempt !== null || dragClick === 'held') return;
-    // Some browsers send a MouseEvent without a pointer ID; a keyboard click has -1.
-    const { pointerId } = event as Partial<PointerEvent>;
-    if (pointerId !== undefined && pointerId !== dragPointerId) return;
+    // Browsers do not reliably give a click the pointer ID of its press, so only a
+    // pointer that was really pressed next to the one of the drag identifies another click.
+    if (otherPointerId !== null && (event as Partial<PointerEvent>).pointerId === otherPointerId) return;
     const endedAt = dragClick;
     dragClick = null;
     if (event.timeStamp - endedAt > DRAG_CLICK_WINDOW) return;
@@ -982,6 +983,7 @@ export function createSortableScopeInternal(
       session.activate(activeSession);
       dragClick = 'held';
       dragPointerId = activeSession.pointerId;
+      if (otherPointerId === dragPointerId) otherPointerId = null;
       observeScroll();
       const activating = active;
       try {
