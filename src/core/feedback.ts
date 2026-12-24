@@ -38,6 +38,11 @@ const SHORTHAND_PARTS = {
   ],
 } as const;
 
+// These act as `0` and `none`, but the application does not write them this way. Its own
+// `margin: 0` or `transition: none` is then not taken for the value of the drag.
+const NO_MARGIN = '0em';
+const NO_TRANSITION = '--comins-sortable-none 0ms cubic-bezier(0, 0, 1, 1) 0ms';
+
 type StyleProperty = FeedbackProperty | (typeof SHORTHAND_PARTS)[keyof typeof SHORTHAND_PARTS][number];
 
 const SHORTHANDS = Object.keys(SHORTHAND_PARTS) as (keyof typeof SHORTHAND_PARTS)[];
@@ -120,33 +125,33 @@ export function createFeedback(
   const isApplicationStyle = (property: StyleProperty): boolean => (
     styledSource.style[property] !== writtenStyles[property]
   );
-  // Before the current values are recorded as written, keep what the application wrote
-  // since the last record as the value to restore.
+  // Take over what the application wrote since the last record as the value to restore.
   const keepApplicationStyles = (properties: readonly StyleProperty[]): void => {
-    // A shorthand with only some parts changed is restored from its parts.
+    const changed = new Set(properties.filter(isApplicationStyle));
     for (const shorthand of SHORTHANDS) {
-      const parts = SHORTHAND_PARTS[shorthand];
-      if (properties.includes(shorthand) && isApplicationStyle(shorthand)) {
-        originalStyles[shorthand] = parts.every(isApplicationStyle) ? styledSource.style[shorthand] : '';
-        writtenStyles[shorthand] = styledSource.style[shorthand];
-      }
+      const parts: readonly StyleProperty[] = SHORTHAND_PARTS[shorthand];
+      // Without any part the application removed the whole value or wrote a CSS variable.
+      if (!parts.some((part) => changed.has(part)) || parts.every((part) => !styledSource.style[part])) continue;
+      // Otherwise the parts describe the value. Only an original variable stays as well,
+      // because its own parts read as empty; the changed parts are written over it.
+      changed.delete(shorthand);
+      if (!originalStyles[shorthand].includes('var(')) originalStyles[shorthand] = '';
     }
-    for (const property of properties) {
-      if (isApplicationStyle(property)) originalStyles[property] = styledSource.style[property];
-    }
+    for (const property of changed) originalStyles[property] = styledSource.style[property];
   };
   let callbackRunning = false;
   const restoreStyles = (): void => {
-    const restored = new Set(STYLE_PROPERTIES.filter((property) => callbackRunning || !isApplicationStyle(property)));
-    for (const property of FEEDBACK_PROPERTIES) {
-      if (restored.has(property)) styledSource.style[property] = originalStyles[property];
-    }
+    if (!callbackRunning) keepApplicationStyles(STYLE_PROPERTIES);
+    const restore = (property: StyleProperty): void => {
+      if (styledSource.style[property] !== originalStyles[property]) {
+        styledSource.style[property] = originalStyles[property];
+      }
+    };
+    FEEDBACK_PROPERTIES.forEach(restore);
     for (const shorthand of SHORTHANDS) {
       for (const part of SHORTHAND_PARTS[shorthand]) {
-        // An empty part would clear a restored shorthand that holds a CSS variable.
-        if (restored.has(part) && (originalStyles[part] || !restored.has(shorthand))) {
-          styledSource.style[part] = originalStyles[part];
-        }
+        // An empty part would clear a shorthand that holds a CSS variable.
+        if (originalStyles[part] || !originalStyles[shorthand]) restore(part);
       }
     }
   };
@@ -182,11 +187,11 @@ export function createFeedback(
   styledDragElement.style.height = `${detachedPreview ? rect.height : height}px`;
   styledDragElement.style.left = `${rect.left}px`;
   styledDragElement.style.top = `${rect.top}px`;
-  styledDragElement.style.margin = '0';
+  styledDragElement.style.margin = NO_MARGIN;
   styledDragElement.style.pointerEvents = 'none';
   styledDragElement.style.position = 'fixed';
   styledDragElement.style.transform = 'translate(0px, 0px)';
-  styledDragElement.style.transition = 'none';
+  styledDragElement.style.transition = NO_TRANSITION;
   styledDragElement.style.zIndex = '2147483647';
   if (detachedPreview) {
     // The snapshot is already in viewport units; inherited min/max sizes must

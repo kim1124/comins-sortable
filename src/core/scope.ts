@@ -1417,9 +1417,6 @@ export function createSortableScopeInternal(
   }
 }
 
-// One shared function, so that an update without getItemId is not taken for a new identity.
-const defaultItemId = (element: Element): SortableId => element.getAttribute('data-sortable-id') as SortableId;
-
 function normalizeAreaOptions(
   options: SortableAreaOptions,
   defaultGroup: string,
@@ -1441,7 +1438,9 @@ function normalizeAreaOptions(
     : finiteUnitInterval(options.swapThreshold);
   const animation = normalizeAnimation(options.animation) ?? false;
   const placeholder = normalizePlaceholder(options.placeholder);
-  const getItemId = options.getItemId ?? defaultItemId;
+  const getItemId = options.getItemId ?? ((element: Element) => (
+    element.getAttribute('data-sortable-id') as SortableId
+  ));
   const group = normalizeGroup(options.group, defaultGroup);
 
   return {

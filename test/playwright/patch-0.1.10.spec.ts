@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { beginDrag, domIds, item, waitForFrameworkRender } from './helpers/drag.js';
+import { beginDrag, domIds, item, movePointerToDropTarget, waitForFrameworkRender } from './helpers/drag.js';
 
 const markers = '[data-comins-sortable-placeholder], [data-comins-sortable-dragging], [data-comins-sortable-over], [data-comins-sortable-rejection]';
 
@@ -152,26 +152,48 @@ for (const ending of ['drop', 'escape']) {
   });
 }
 
-for (const [name, before, during, after] of [
-  ['one side', 'margin-bottom: 8px; transition-duration: 2s;', '', { marginTop: '', marginBottom: '8px', transitionDuration: '2s', transitionProperty: '' }],
-  ['a shorthand', 'margin: 4px; transition: opacity 2s;', '', { marginTop: '4px', marginBottom: '4px', transitionDuration: '2s', transitionProperty: 'opacity' }],
-  ['a shorthand with a variable', '--gap: 6px; margin: var(--gap);', '', { margin: 'var(--gap)' }],
-  ['one side that the application changes', 'margin-top: 3px; margin-bottom: 8px;', '12px', { marginTop: '3px', marginRight: '', marginBottom: '12px' }],
+for (const [query, time] of [
+  ['case=list', 'drag'], ['case=list', 'change'], ['case=list&overlay', 'drag'], ['case=list&overlay', 'change'],
 ] as const) {
-  test(`margin and transition written as ${name} survive a drag`, async ({ page }) => {
-    const errors = await openVanilla(page, 'case=list');
-    const source = item(page, 'list', 'a');
-    await source.evaluate((element, css) => { (element as HTMLElement).style.cssText = css; }, before);
-    const drag = await beginDrag(page, 'list', 'a');
-    if (during !== '') await source.evaluate((element, value) => { (element as HTMLElement).style.marginBottom = value; }, during);
-    await drag.moveBefore('list', 'd');
-    await drag.drop();
-    await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['dropped/drop']);
-    expect(errors).toEqual([]);
-    expect(await source.evaluate((element, names) => Object.fromEntries(
-      names.map((property) => [property, (element as HTMLElement).style[property as 'margin']]),
-    ), Object.keys(after))).toEqual(after);
-  });
+  for (const [name, before, during, after] of [
+    ['one part', 'margin-bottom: 8px; transition-duration: 2s;', {}, { marginTop: '', marginBottom: '8px', transitionDuration: '2s', transitionProperty: '' }],
+    ['a shorthand', 'margin: 4px; transition: opacity 2s linear;', {}, { margin: '4px', transition: 'opacity 2s linear' }],
+    ['a shorthand with a variable', '--gap: 6px; margin: var(--gap);', {}, { margin: 'var(--gap)' }],
+    ['one part that the application changes', 'margin-top: 3px; margin-bottom: 8px;', { marginBottom: '12px' }, { marginTop: '3px', marginRight: '', marginBottom: '12px' }],
+    ['one part that the application sets to zero', 'margin-bottom: 8px;', { marginBottom: '0px' }, { marginTop: '', marginBottom: '0px' }],
+    ['one part that the application removes', 'margin-top: 3px; margin-bottom: 8px;', { marginBottom: '' }, { marginTop: '3px', marginBottom: '' }],
+    ['a variable of which the application changes one part', '--gap: 6px; margin: var(--gap);', { marginBottom: '12px' }, { computed: '6px 6px 12px', marginBottom: '12px' }],
+    ['a shorthand that the application replaces', 'margin: 0px 8px; transition: transform 2s linear;', { margin: '0px 5px', transition: 'opacity 2s' }, { margin: '0px 5px', transition: 'opacity 2s' }],
+    ['a shorthand that the application turns off', 'margin: 8px; transition: transform 2s linear;', { margin: '0px', transition: 'none' }, { margin: '0px', transition: 'none' }],
+    ['a shorthand that the application removes', '--gap: 6px; margin: var(--gap); transition: opacity 2s;', { margin: '', transition: '' }, { margin: '', marginTop: '', transition: '', transitionDuration: '' }],
+    ['a shorthand that the application replaces with a variable', '--gap: 6px; margin: 8px;', { margin: 'var(--gap)' }, { margin: 'var(--gap)' }],
+  ] as const) {
+    test(`margin and transition written as ${name} survive a drag (${query}, written at ${time})`, async ({ page }) => {
+      const errors = await openVanilla(page, query);
+      const source = item(page, 'list', 'a');
+      await source.evaluate((element, css) => { (element as HTMLElement).style.cssText = css; }, before);
+      // With an overlay the source is only hidden, and beginDrag expects it to be dragged itself.
+      const start = (await source.boundingBox())!;
+      await page.mouse.move(start.x + 20, start.y + start.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(start.x + 30, start.y + start.height / 2, { steps: 2 });
+      await expect(page.locator('[data-comins-sortable-dragging]')).toHaveCount(1);
+      await source.evaluate((element, [styles, when]) => {
+        const write = (): void => { Object.assign((element as HTMLElement).style, styles); };
+        if (when === 'drag') write();
+        else window.__patchFixture!.onChange = write;
+      }, [during, time] as const);
+      const target = (await item(page, 'list', 'd').boundingBox())!;
+      await movePointerToDropTarget(page, { x: target.x + 20, y: target.y + 2 }, 'list', 'd');
+      await page.mouse.up();
+      await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['dropped/drop']);
+      expect(errors).toEqual([]);
+      expect(await source.evaluate((element, names) => Object.fromEntries(names.map((property) => [
+        property,
+        property === 'computed' ? getComputedStyle(element).margin : (element as HTMLElement).style[property as 'margin'],
+      ])), Object.keys(after))).toEqual(after);
+    });
+  }
 }
 
 for (const ending of ['drop', 'escape', 'elsewhere']) {
@@ -287,7 +309,7 @@ for (const mode of ['runes', 'legacy']) {
 
 declare global {
   interface Window {
-    __patchFixture?: { changes: { operation: string; orders: { areaId: string; itemIds: string[] }[] }[]; starts: string[]; after: string[]; onDragStart?: () => void; onDrag?: () => void };
+    __patchFixture?: { changes: { operation: string; orders: { areaId: string; itemIds: string[] }[] }[]; starts: string[]; after: string[]; onDragStart?: () => void; onDrag?: () => void; onChange?: () => void };
     __inlineOptions?: { acceptedBy(): number; state(): { areas: Record<'todo' | 'done', string[]>; changes: string[]; after: string[] } };
   }
 }

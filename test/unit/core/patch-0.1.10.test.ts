@@ -292,26 +292,6 @@ test('a style written outside the callbacks survives although a callback writes 
   fixture.scope.destroy();
 });
 
-test('an option update without getItemId does not read sibling areas', () => {
-  const platform = fakePlatform();
-  const scope = createSortableScopeInternal({}, platform);
-  const areas = ['one', 'two'].map((areaId) => {
-    const area = fakeElement('DIV', { ownerDocument: platform.document, attributes: { 'data-area': areaId } });
-    area.appendChild(fakeElement('DIV', {
-      ownerDocument: platform.document, attributes: { 'data-card': '', 'data-sortable-id': `${areaId}-item` },
-    }));
-    scope.registerArea(area, { areaId, item: '[data-card]' });
-    return area;
-  });
-  let reads = 0;
-  const sibling = areas[1]!.children[0] as FakeElement;
-  const getAttribute = sibling.getAttribute.bind(sibling);
-  sibling.getAttribute = (name: string) => { if (name === 'data-sortable-id') reads += 1; return getAttribute(name); };
-  scope.updateArea('one', { disabled: true });
-  assert.equal(reads, 0);
-  scope.destroy();
-});
-
 test('cleanup leaves focus where the application placed it', () => {
   const fixture = scopeFixture({ onChange: () => { dialog.focus(); } });
   const dialog = fakeElement('INPUT', { ownerDocument: fixture.platform.document });

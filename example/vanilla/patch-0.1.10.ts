@@ -12,6 +12,7 @@ const record: {
   /** Set by a test to run application code inside a drag callback. */
   onDragStart?: () => void;
   onDrag?: () => void;
+  onChange?: () => void;
 } = { changes: [], starts: [], after: [] };
 const callbacks = {
   onDragStart: (context: { source: { areaId: string }; itemId: string | number }) => {
@@ -19,7 +20,10 @@ const callbacks = {
     record.onDragStart?.();
   },
   onDrag: () => { record.onDrag?.(); },
-  onChange: (change: SortableChange) => { record.changes.push({ operation: change.operation, orders: change.orders }); },
+  onChange: (change: SortableChange) => {
+    record.changes.push({ operation: change.operation, orders: change.orders });
+    record.onChange?.();
+  },
   onAfterDrag: (result: AfterDragResult) => { record.after.push(`${result.status}/${result.reason}`); },
 };
 
@@ -76,8 +80,12 @@ function mountList(app: Element, query: URLSearchParams): void {
     list.append(card);
   }
   app.append(list);
+  const dragOverlay = {
+    render: ({ container }: { container: HTMLElement }) => { container.textContent = 'overlay'; return { destroy() {} }; },
+  };
   createSortable(list, {
     areaId: 'list', item: ':scope > [data-sortable-id]', animation: Number(query.get('animation') ?? 0),
+    ...(query.has('overlay') ? { dragOverlay } : {}),
     ...(query.has('link') ? { handle: '[data-test-handle]' } : {}), ...callbacks,
   });
 }
