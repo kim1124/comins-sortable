@@ -121,6 +121,59 @@ for (const contained of [false, true]) {
   });
 }
 
+for (const ending of ['drop', 'escape']) {
+  test(`styles that drag callbacks write last only for the drag (${ending})`, async ({ page }) => {
+    const errors = await openVanilla(page, 'case=list');
+    const source = item(page, 'list', 'a');
+    await source.evaluate((element) => { (element as HTMLElement).style.cssText = 'z-index: 2; transform: scale(1);'; });
+    await page.evaluate(() => {
+      const dragged = () => document.querySelector<HTMLElement>('[data-sortable-id="a"][data-comins-sortable-dragging]')!;
+      window.__patchFixture!.onDragStart = () => {
+        Object.assign(dragged().style, { transform: 'rotate(2deg)', zIndex: '50', width: '120px', transition: 'opacity 1s' });
+      };
+      window.__patchFixture!.onDrag = () => { dragged().style.transform += ' rotate(2deg)'; };
+    });
+    const drag = await beginDrag(page, 'list', 'a');
+    await drag.moveBefore('list', 'd');
+    // Placing the item writes the position again after onDrag, so end with a move that does not.
+    const box = (await page.locator('[data-comins-sortable-placeholder]').boundingBox())!;
+    await page.mouse.move(box.x + 12, box.y + box.height / 2);
+    await waitForFrameworkRender(page);
+    expect(await source.evaluate((element) => (element as HTMLElement).style.transform)).toContain('rotate(2deg)');
+    expect(await source.evaluate((element) => (element as HTMLElement).style.zIndex)).toBe('50');
+    if (ending === 'escape') await page.keyboard.press('Escape');
+    await drag.drop();
+    await expect.poll(() => page.evaluate(() => window.__patchFixture!.after.length)).toBe(1);
+    expect(errors).toEqual([]);
+    expect(await source.evaluate((element) => {
+      const { transform, zIndex, width, transition } = (element as HTMLElement).style;
+      return { transform, zIndex, width, transition };
+    })).toEqual({ transform: 'scale(1)', zIndex: '2', width: '', transition: '' });
+  });
+}
+
+for (const [name, before, during, after] of [
+  ['one side', 'margin-bottom: 8px; transition-duration: 2s;', '', { marginTop: '', marginBottom: '8px', transitionDuration: '2s', transitionProperty: '' }],
+  ['a shorthand', 'margin: 4px; transition: opacity 2s;', '', { marginTop: '4px', marginBottom: '4px', transitionDuration: '2s', transitionProperty: 'opacity' }],
+  ['a shorthand with a variable', '--gap: 6px; margin: var(--gap);', '', { margin: 'var(--gap)' }],
+  ['one side that the application changes', 'margin-top: 3px; margin-bottom: 8px;', '12px', { marginTop: '3px', marginRight: '', marginBottom: '12px' }],
+] as const) {
+  test(`margin and transition written as ${name} survive a drag`, async ({ page }) => {
+    const errors = await openVanilla(page, 'case=list');
+    const source = item(page, 'list', 'a');
+    await source.evaluate((element, css) => { (element as HTMLElement).style.cssText = css; }, before);
+    const drag = await beginDrag(page, 'list', 'a');
+    if (during !== '') await source.evaluate((element, value) => { (element as HTMLElement).style.marginBottom = value; }, during);
+    await drag.moveBefore('list', 'd');
+    await drag.drop();
+    await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['dropped/drop']);
+    expect(errors).toEqual([]);
+    expect(await source.evaluate((element, names) => Object.fromEntries(
+      names.map((property) => [property, (element as HTMLElement).style[property as 'margin']]),
+    ), Object.keys(after))).toEqual(after);
+  });
+}
+
 for (const ending of ['drop', 'escape', 'elsewhere']) {
   test(`focus that the application moves into the dragged item during the drag survives (${ending})`, async ({ page }) => {
     const errors = await openVanilla(page, 'case=list');
@@ -234,7 +287,7 @@ for (const mode of ['runes', 'legacy']) {
 
 declare global {
   interface Window {
-    __patchFixture?: { changes: { operation: string; orders: { areaId: string; itemIds: string[] }[] }[]; starts: string[]; after: string[] };
+    __patchFixture?: { changes: { operation: string; orders: { areaId: string; itemIds: string[] }[] }[]; starts: string[]; after: string[]; onDragStart?: () => void; onDrag?: () => void };
     __inlineOptions?: { acceptedBy(): number; state(): { areas: Record<'todo' | 'done', string[]>; changes: string[]; after: string[] } };
   }
 }

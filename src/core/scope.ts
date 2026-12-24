@@ -400,6 +400,7 @@ export function createSortableScopeInternal(
 
   const forgetDragClick = (event: PointerEvent): void => {
     if (event.pointerId !== dragPointerId) otherPointerId = event.pointerId;
+    else if (attempt === null) otherPointerId = null;
     // `active` outlives the drop until the change is verified, so ask the sensor instead.
     if (attempt !== null) return;
     // After Escape the pointer of the drag can still be down while another one is pressed.
@@ -773,7 +774,9 @@ export function createSortableScopeInternal(
     });
     if (active !== dragging) return;
 
-    options.onDrag?.(dragging.context);
+    if (options.onDrag !== undefined) {
+      dragging.feedback?.runCallback(() => options.onDrag?.(dragging.context));
+    }
     if (active !== dragging) return;
     if (!locationsEqual(previousDestination, dragging.context.destination)) {
       if (dragging.overArea !== null) {
@@ -810,11 +813,12 @@ export function createSortableScopeInternal(
         // Moving the spacer can resize a transformed ancestor and shift its
         // percentage transform origin. Re-anchor within this same frame.
         dragging.feedback?.move(pointer);
-        options.onInsertDragArea?.({
+        const insertContext = {
           ...dragging.context,
           previousDestination,
           destination: located.destination.location,
-        });
+        };
+        dragging.feedback?.runCallback(() => options.onInsertDragArea?.(insertContext));
       } else if (dragging.transferMode === 'copy') {
         dragging.feedback?.clear();
       }
@@ -989,7 +993,7 @@ export function createSortableScopeInternal(
       try {
         feedback.render();
         if (active !== activating) return false;
-        options.onDragStart?.(context);
+        feedback.runCallback(() => options.onDragStart?.(context));
         if (active !== activating) return false;
       } catch (error) {
         afterSensor(() => finish('error', undefined, error));
@@ -1413,6 +1417,9 @@ export function createSortableScopeInternal(
   }
 }
 
+// One shared function, so that an update without getItemId is not taken for a new identity.
+const defaultItemId = (element: Element): SortableId => element.getAttribute('data-sortable-id') as SortableId;
+
 function normalizeAreaOptions(
   options: SortableAreaOptions,
   defaultGroup: string,
@@ -1434,9 +1441,7 @@ function normalizeAreaOptions(
     : finiteUnitInterval(options.swapThreshold);
   const animation = normalizeAnimation(options.animation) ?? false;
   const placeholder = normalizePlaceholder(options.placeholder);
-  const getItemId = options.getItemId ?? ((element: Element) => (
-    element.getAttribute('data-sortable-id') as SortableId
-  ));
+  const getItemId = options.getItemId ?? defaultItemId;
   const group = normalizeGroup(options.group, defaultGroup);
 
   return {

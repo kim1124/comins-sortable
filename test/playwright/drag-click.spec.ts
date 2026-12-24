@@ -5,6 +5,8 @@ import { beginDrag, expectIds, fixtureState, item, waitForFixture, waitForFramew
 async function recordClicks(page: Page): Promise<void> {
   await page.evaluate(() => {
     window.__itemClicks = [];
+    window.__browserClicks = 0;
+    window.addEventListener('click', () => { window.__browserClicks! += 1; }, true);
     const onClick = (event: Event): void => {
       window.__itemClicks!.push((event.currentTarget as Element).getAttribute('data-sortable-id')!);
     };
@@ -16,6 +18,8 @@ async function recordClicks(page: Page): Promise<void> {
   });
 }
 const clicks = (page: Page) => page.evaluate(() => window.__itemClicks);
+/** Clicks that the browser sent, including the stopped ones. Without one a drop proves nothing. */
+const browserClicks = (page: Page) => page.evaluate(() => window.__browserClicks);
 
 for (const adapter of ['vanilla', 'react', 'vue', 'svelte'] as const) {
   test.describe(`${adapter} click after a drag`, () => {
@@ -43,12 +47,15 @@ for (const adapter of ['vanilla', 'react', 'vue', 'svelte'] as const) {
         await expectIds(page, 'done', [...done]);
         expect((await fixtureState(page)).events.slice(-1)).toEqual(['after:dropped:drop']);
         expect(await clicks(page)).toEqual([]);
+        if (target === null) expect(await browserClicks(page)).toBe(1);
 
         await item(page, target === 'd' ? 'done' : 'todo', id).click();
         expect(await clicks(page)).toEqual([id]);
       });
     }
 
+    // Chromium sends no click here, because the rollback reinserts the item. The unit tests
+    // cover the guard for a browser that does.
     test('releasing after Escape does not click an item, and the next click does', async ({ page }) => {
       const drag = await beginDrag(page, 'todo', 'a');
       await page.keyboard.press('Escape');
@@ -133,5 +140,5 @@ test('keyboard and scripted clicks right after a drag still work', async ({ page
 });
 
 declare global {
-  interface Window { __itemClicks?: string[] }
+  interface Window { __itemClicks?: string[]; __browserClicks?: number }
 }

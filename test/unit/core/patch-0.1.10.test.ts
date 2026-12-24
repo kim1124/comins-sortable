@@ -252,6 +252,66 @@ test('cleanup keeps styles that the application wrote during the drag', () => {
   fixture.scope.destroy();
 });
 
+for (const ending of ['drop', 'escape', 'cancel in the callback'] as const) {
+  test(`styles that drag callbacks write are restored (${ending})`, () => {
+    const styled = () => fixture.item('todo', 0).style;
+    const fixture = scopeFixture({
+      onDragStart: () => {
+        styled().transform = 'rotate(2deg)';
+        styled().zIndex = '50';
+        if (ending === 'cancel in the callback') fixture.scope.cancel();
+      },
+      onDrag: () => { styled().transform += ' rotate(2deg)'; },
+    });
+    const source = fixture.item('todo', 0);
+    source.style.zIndex = '1';
+    fixture.begin('todo', 0);
+    if (ending !== 'cancel in the callback') {
+      fixture.move('todo', 1);
+      if (ending === 'drop') fixture.release();
+      else fixture.terminate('escape');
+    }
+    fixture.platform.flushFrame();
+    assert.equal(source.style.transform, '');
+    assert.equal(source.style.zIndex, '1');
+    fixture.scope.destroy();
+  });
+}
+
+test('a style written outside the callbacks survives although a callback writes as well', () => {
+  const fixture = scopeFixture({ onDrag: () => { fixture.item('todo', 0).style.zIndex = '50'; } });
+  const source = fixture.item('todo', 0);
+  fixture.begin('todo', 0);
+  source.style.height = '80px';
+  source.style.zIndex = '3';
+  fixture.move('todo', 1);
+  fixture.move('todo', 2);
+  fixture.terminate('escape');
+  assert.equal(source.style.height, '80px');
+  assert.equal(source.style.zIndex, '3');
+  fixture.scope.destroy();
+});
+
+test('an option update without getItemId does not read sibling areas', () => {
+  const platform = fakePlatform();
+  const scope = createSortableScopeInternal({}, platform);
+  const areas = ['one', 'two'].map((areaId) => {
+    const area = fakeElement('DIV', { ownerDocument: platform.document, attributes: { 'data-area': areaId } });
+    area.appendChild(fakeElement('DIV', {
+      ownerDocument: platform.document, attributes: { 'data-card': '', 'data-sortable-id': `${areaId}-item` },
+    }));
+    scope.registerArea(area, { areaId, item: '[data-card]' });
+    return area;
+  });
+  let reads = 0;
+  const sibling = areas[1]!.children[0] as FakeElement;
+  const getAttribute = sibling.getAttribute.bind(sibling);
+  sibling.getAttribute = (name: string) => { if (name === 'data-sortable-id') reads += 1; return getAttribute(name); };
+  scope.updateArea('one', { disabled: true });
+  assert.equal(reads, 0);
+  scope.destroy();
+});
+
 test('cleanup leaves focus where the application placed it', () => {
   const fixture = scopeFixture({ onChange: () => { dialog.focus(); } });
   const dialog = fakeElement('INPUT', { ownerDocument: fixture.platform.document });

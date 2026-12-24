@@ -29,6 +29,23 @@ type FeedbackProperty = (typeof FEEDBACK_PROPERTIES)[number];
 
 const MOVED_PROPERTIES = ['left', 'top', 'transform'] as const;
 
+// A shorthand reads as empty while only some of its parts are set, and writing it back
+// clears those parts, so they are kept one by one as well.
+const SHORTHAND_PARTS = {
+  margin: ['marginTop', 'marginRight', 'marginBottom', 'marginLeft'],
+  transition: [
+    'transitionProperty', 'transitionDuration', 'transitionTimingFunction', 'transitionDelay', 'transitionBehavior',
+  ],
+} as const;
+
+type StyleProperty = FeedbackProperty | (typeof SHORTHAND_PARTS)[keyof typeof SHORTHAND_PARTS][number];
+
+const SHORTHANDS = Object.keys(SHORTHAND_PARTS) as (keyof typeof SHORTHAND_PARTS)[];
+const STYLE_PROPERTIES: readonly StyleProperty[] = [
+  ...FEEDBACK_PROPERTIES,
+  ...SHORTHANDS.flatMap((shorthand) => SHORTHAND_PARTS[shorthand]),
+];
+
 export interface SortableFeedback {
   readonly placeholder: Element;
   render(): void;
@@ -36,6 +53,8 @@ export interface SortableFeedback {
   /** Note the focus inside the source before a change can reinsert it. */
   rememberFocus(): void;
   move(pointer: PointerSnapshot): void;
+  /** Run a drag callback. Styles that it writes to the source last only for the drag. */
+  runCallback(callback: () => void): void;
   place(parent: Element, before: Element | null): void;
   clear(): void;
   setVisible(visible: boolean): void;
@@ -76,8 +95,8 @@ export function createFeedback(
   const width = fixedLayout?.width || rect.width;
   const height = fixedLayout?.height || rect.height;
   const originalStyles = Object.fromEntries(
-    FEEDBACK_PROPERTIES.map((property) => [property, styledSource.style[property]]),
-  ) as Record<FeedbackProperty, string>;
+    STYLE_PROPERTIES.map((property) => [property, styledSource.style[property]]),
+  ) as Record<StyleProperty, string>;
   const hadDraggingAttribute = source.hasAttribute('data-comins-sortable-dragging');
   const draggingAttribute = source.getAttribute('data-comins-sortable-dragging');
   const hadRejectionAttribute = source.hasAttribute('data-comins-sortable-rejection');
@@ -94,9 +113,42 @@ export function createFeedback(
   let disposed = false;
   // The value feedback last wrote for each source property. A different current value
   // was written by the application meanwhile and must survive cleanup.
-  const writtenStyles = {} as Record<FeedbackProperty, string>;
-  const rememberWrittenStyles = (properties: readonly FeedbackProperty[]): void => {
+  const writtenStyles = {} as Record<StyleProperty, string>;
+  const rememberWrittenStyles = (properties: readonly StyleProperty[]): void => {
     for (const property of properties) writtenStyles[property] = styledSource.style[property];
+  };
+  const isApplicationStyle = (property: StyleProperty): boolean => (
+    styledSource.style[property] !== writtenStyles[property]
+  );
+  // Before the current values are recorded as written, keep what the application wrote
+  // since the last record as the value to restore.
+  const keepApplicationStyles = (properties: readonly StyleProperty[]): void => {
+    // A shorthand with only some parts changed is restored from its parts.
+    for (const shorthand of SHORTHANDS) {
+      const parts = SHORTHAND_PARTS[shorthand];
+      if (properties.includes(shorthand) && isApplicationStyle(shorthand)) {
+        originalStyles[shorthand] = parts.every(isApplicationStyle) ? styledSource.style[shorthand] : '';
+        writtenStyles[shorthand] = styledSource.style[shorthand];
+      }
+    }
+    for (const property of properties) {
+      if (isApplicationStyle(property)) originalStyles[property] = styledSource.style[property];
+    }
+  };
+  let callbackRunning = false;
+  const restoreStyles = (): void => {
+    const restored = new Set(STYLE_PROPERTIES.filter((property) => callbackRunning || !isApplicationStyle(property)));
+    for (const property of FEEDBACK_PROPERTIES) {
+      if (restored.has(property)) styledSource.style[property] = originalStyles[property];
+    }
+    for (const shorthand of SHORTHANDS) {
+      for (const part of SHORTHAND_PARTS[shorthand]) {
+        // An empty part would clear a restored shorthand that holds a CSS variable.
+        if (restored.has(part) && (originalStyles[part] || !restored.has(shorthand))) {
+          styledSource.style[part] = originalStyles[part];
+        }
+      }
+    }
   };
 
   placeholder.classList.add('comins-sortable__placeholder');
@@ -147,7 +199,7 @@ export function createFeedback(
   }
 
   const moveFixed = fixedLayout === null ? null : fixedFeedbackMover(styledDragElement, rect, detachedPreview);
-  rememberWrittenStyles(FEEDBACK_PROPERTIES);
+  rememberWrittenStyles(STYLE_PROPERTIES);
 
   const renderers: Array<{ render: SortableFeedbackRenderer; container: HTMLElement; handle?: SortableFeedbackHandle }> = [];
   const addRenderer = (host: Element, render: SortableFeedbackRenderer | undefined): void => {
@@ -187,11 +239,7 @@ export function createFeedback(
       dragElement.remove();
     }
     if (mode === 'move') {
-      for (const property of FEEDBACK_PROPERTIES) {
-        if (styledSource.style[property] === writtenStyles[property]) {
-          styledSource.style[property] = originalStyles[property];
-        }
-      }
+      restoreStyles();
       if (hadDraggingAttribute) {
         source.setAttribute('data-comins-sortable-dragging', draggingAttribute ?? '');
       } else {
@@ -244,17 +292,25 @@ export function createFeedback(
     },
     rememberFocus,
     move(pointer) {
-      if (!detachedPreview) {
-        // Moving records the current values as written, so first keep what the
-        // application wrote since the last move as the value to restore.
-        for (const property of MOVED_PROPERTIES) {
-          const value = styledSource.style[property];
-          if (value !== writtenStyles[property]) originalStyles[property] = value;
-        }
-      }
+      if (!detachedPreview) keepApplicationStyles(MOVED_PROPERTIES);
       if (moveFixed !== null) moveFixed(pointer.deltaX, pointer.deltaY);
       else styledDragElement.style.transform = `translate(${pointer.deltaX}px, ${pointer.deltaY}px)`;
       if (!detachedPreview) rememberWrittenStyles(MOVED_PROPERTIES);
+    },
+    runCallback(callback) {
+      if (disposed) {
+        callback();
+        return;
+      }
+      keepApplicationStyles(STYLE_PROPERTIES);
+      rememberWrittenStyles(STYLE_PROPERTIES);
+      callbackRunning = true;
+      try {
+        callback();
+      } finally {
+        callbackRunning = false;
+        if (!disposed) rememberWrittenStyles(STYLE_PROPERTIES);
+      }
     },
     place(parent, before) {
       parent.insertBefore(placeholder, before);

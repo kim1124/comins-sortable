@@ -5,13 +5,20 @@ import type { AfterDragResult, SortableChange } from '../../src/core.js';
  * Regression fixtures selected with `?case=board` and `?case=hidden`.
  * `?case=list` is a plain list for observing clicks.
  */
-const record: { changes: { operation: string; orders: SortableChange['orders'] }[]; starts: string[]; after: string[] } = {
-  changes: [], starts: [], after: [],
-};
+const record: {
+  changes: { operation: string; orders: SortableChange['orders'] }[];
+  starts: string[];
+  after: string[];
+  /** Set by a test to run application code inside a drag callback. */
+  onDragStart?: () => void;
+  onDrag?: () => void;
+} = { changes: [], starts: [], after: [] };
 const callbacks = {
   onDragStart: (context: { source: { areaId: string }; itemId: string | number }) => {
     record.starts.push(`${context.source.areaId}/${context.itemId}`);
+    record.onDragStart?.();
   },
+  onDrag: () => { record.onDrag?.(); },
   onChange: (change: SortableChange) => { record.changes.push({ operation: change.operation, orders: change.orders }); },
   onAfterDrag: (result: AfterDragResult) => { record.after.push(`${result.status}/${result.reason}`); },
 };

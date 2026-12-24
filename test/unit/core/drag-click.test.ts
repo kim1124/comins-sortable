@@ -228,3 +228,14 @@ test('an unregistered area no longer handles clicks', () => {
   assert.equal(clickStopped(fixture), false);
   fixture.scope.destroy();
 });
+
+test('a pointer pressed between two drags does not weaken the guard of the second one', () => {
+  const fixture = scopeFixture();
+  fixture.drop('todo', 0, 'todo', 1);
+  fixture.platform.flushFrame();
+  fixture.area('todo').dispatch('pointerdown', pointer({ pointerId: 5, isPrimary: false, target: fixture.item('todo', 1) }));
+  fixture.area('todo').dispatch('pointerup', pointer({ pointerId: 5, isPrimary: false, target: fixture.item('todo', 1) }));
+  fixture.drop('todo', 0, 'todo', 1);
+  assert.equal(clickStopped(fixture, { pointerId: 5 }), true);
+  fixture.scope.destroy();
+});
