@@ -58,6 +58,13 @@ while the pointer is over an area that surrounds the empty area.
 `false`, setting `disabled`, dropping outside, or failing controlled commit
 leaves the original order intact.
 
+After 0.1.9, a drop up to 32 CSS pixels past an end of a vertical or horizontal
+list still places the item at that end. The list must have been the destination
+just before, and the pointer must not be beside the list or over another area.
+Grid areas, `swap` within the source area, and lists inside a container that
+scrolls or clips its content keep cancelling there. The placeholder is visible
+only where a drop is possible.
+
 Playground:
 
 - <http://127.0.0.1:4003/examples/simple/react>

@@ -13,6 +13,7 @@ All notable behavior and public API changes to this project are recorded here.
 - Keep item styles, focus and position values that the application changes during a drag.
 - Fix inline `margin` and `transition` values written for one side or part, such as `marginBottom`, being lost after a drag.
 - Fix the placeholder collapsing when a class makes an inline element such as a link a block, and taking a whole line among inline-block items.
+- Fix a move to the first or last place being cancelled when the pointer goes slightly past that end of a list.
 - Fix the first insertion position with `swapThreshold` in another area, and multi-drag selections left behind after a transfer.
 - Fix the Svelte action keeping the previous `item` selector when only that option changes.
 
@@ -25,6 +26,7 @@ All notable behavior and public API changes to this project are recorded here.
 - 드래그 중 앱이 바꾼 항목의 스타일, 포커스, 위치 값을 유지합니다.
 - `marginBottom`처럼 일부만 쓴 인라인 `margin`과 `transition` 값이 드래그 뒤 사라지던 문제를 수정했습니다.
 - 링크처럼 원래 인라인인 요소를 class로 블록으로 만든 목록에서 드래그 중 빈자리가 사라지던 문제와, `inline-block` 항목 사이에서 빈자리가 한 줄을 모두 차지하던 문제를 수정했습니다.
+- 목록의 맨 앞이나 맨 끝으로 옮길 때 포인터가 목록 끝을 조금만 벗어나도 이동이 취소되던 문제를 수정했습니다.
 - 다른 영역에 처음 들어갈 때 `swapThreshold`의 삽입 위치가 어긋나던 문제와, 이동 뒤 `multiDrag` 선택이 남던 문제를 수정했습니다.
 - Svelte 액션에서 `item` 선택자만 바꾸면 이전 선택자가 남던 문제를 수정했습니다.
 - 동작 변경: 안쪽 영역이 항목을 받으면 이를 감싼 영역의 `put`과 `accept`는 확인하지 않습니다. 바깥 `put`이나 `accept`로 안쪽 이동을 막았다면 그 조건을 안쪽 영역으로 옮깁니다.
@@ -38,6 +40,7 @@ All notable behavior and public API changes to this project are recorded here.
 - If the application sets a flag when a drag starts to ignore the click after it, and only the click handler resets the flag, remove it or reset it on the next `pointerdown`. That click no longer arrives, so the flag would swallow the next ordinary click.
 - The drag still restores its own style properties, such as `transform`, `zIndex` and `width`, when `onDragStart`, `onDrag` or `onInsertDragArea` writes them to the dragged item, also through a synchronous render. Values written at another time, such as in `onChange`, are kept. Other properties, such as `opacity`, are never restored; remove them in `onAfterDrag`.
 - React, Vue and Svelte validate an `itemKey` change during the update when it produces different item IDs, so a duplicate is reported before the next drag. When the previous `itemKey` was a function, only item objects kept from the previous list are compared; other duplicates are reported to `onError` when the next drag starts. An inline function that returns the same IDs is not treated as a change.
+- After the pointer passes an end of the vertical or horizontal list that was the destination, the item can still be dropped at that end within 32 CSS pixels. Farther away, beside the list or over another area nothing changes. Grid areas, `swap` within the source area, and lists inside a container that scrolls or clips its content are also unchanged.
 - When a drag enters another area below its `swapThreshold`, the item starts at the pointer position instead of the front of the list.
 - Vanilla moves and rollbacks reinsert only the items that moved. If the application changes the item list before a rollback, all items can still be reinserted.
 - In React, Vue and Svelte, an item moved to another area is rendered as a new element, so focus and inline styles set on the old element are not carried over.

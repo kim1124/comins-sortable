@@ -53,6 +53,11 @@ transaction은 Root `onChange` 전에 source에서 item을 제거하고 destinat
 `false` 반환, `disabled`, 영역 밖 drop 또는 제어 commit 실패는 원본 순서를
 유지합니다.
 
+0.1.9 다음 버전부터 세로·가로 목록의 양 끝에서 32 CSS px 이내로 벗어난 곳에 놓아도 항목을 그 끝에
+놓습니다. 직전까지 그 목록이 목적지였고, 포인터가 목록의 옆이나 다른 Area 위에 있지 않아야 합니다.
+grid Area, 원본 Area 안의 `swap`, 내용을 스크롤하거나 자르는 컨테이너 안의 목록은 지금처럼
+취소합니다. Placeholder는 놓을 수 있는 곳에서만 보입니다.
+
 Playground:
 
 - <http://127.0.0.1:4003/examples/simple/react>
