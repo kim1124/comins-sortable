@@ -125,6 +125,8 @@ interface ScopeArea {
 
 /** How long after a drop the browser may still deliver the click of the same gesture. */
 const DRAG_CLICK_WINDOW = 100;
+// How far, in CSS pixels, the pointer can pass an end of a list and still drop there.
+const LIST_END_DISTANCE = 32;
 
 type RejectionReason = 'disabled' | 'not-accepted' | 'nested-cycle';
 
@@ -744,6 +746,7 @@ export function createSortableScopeInternal(
       areas,
       registry,
       rectFor,
+      (area) => isScrolledContent(area.element, platform.window),
     );
     if (active !== dragging) return;
     if (dragging.rejectionTarget !== null) {
@@ -1651,6 +1654,7 @@ function locateDestination(
   areas: ReadonlyMap<string, ScopeArea>,
   registry: AreaRegistry,
   rectFor: (element: Element) => RectSnapshot,
+  isScrolled: (area: ScopeArea) => boolean,
 ): {
   destination?: LocatedDestination;
   rejection: RejectionReason | null;
@@ -1662,6 +1666,8 @@ function locateDestination(
   const groupAcceptance = new Map<ScopeArea, boolean>();
   const destinations = new Map<ScopeArea, LocatedDestination>();
   const itemsByArea = new Map<ScopeArea, Element[]>();
+  // The point that index calculations use. It differs from the pointer only past a list end.
+  let aim = { x: pointer.clientX, y: pointer.clientY };
   const itemsFor = (area: ScopeArea): Element[] => {
     let items = itemsByArea.get(area);
     if (items === undefined) {
@@ -1670,6 +1676,11 @@ function locateDestination(
     }
     return items;
   };
+  const directionFor = (area: ScopeArea, geometries: readonly ItemGeometry[]) => (
+    area === dragging.sourceArea && geometries.length < 2
+      ? resolveDirection(area.options.direction === 'auto' ? dragging.sourceDirection : area.options.direction, geometries)
+      : resolveDirection(area.options.direction, geometries)
+  );
   const destinationFor = (area: ScopeArea): LocatedDestination => {
     const cached = destinations.get(area);
     if (cached !== undefined) {
@@ -1715,14 +1726,12 @@ function locateDestination(
       const found = renderedIndexes.findIndex((candidate) => candidate >= itemIndex);
       return found === -1 ? renderedIndexes.length : found;
     };
-    const direction = area === dragging.sourceArea && geometries.length < 2
-      ? resolveDirection(area.options.direction === 'auto' ? dragging.sourceDirection : area.options.direction, geometries)
-      : resolveDirection(area.options.direction, geometries);
+    const direction = directionFor(area, geometries);
     // Grid feedback follows the grabbed card's center, independently of where
     // its handle was pressed. Area hits and swap targets still use the pointer.
     const point = direction === 'grid'
-      ? { x: pointer.clientX + dragging.gridOffset.x, y: pointer.clientY + dragging.gridOffset.y }
-      : { x: pointer.clientX, y: pointer.clientY };
+      ? { x: aim.x + dragging.gridOffset.x, y: aim.y + dragging.gridOffset.y }
+      : aim;
     const previous = dragging.context.destination;
     const currentPlaceholder = dragging.feedback?.placeholder;
     const placeholderRect = currentPlaceholder?.getBoundingClientRect();
@@ -1857,6 +1866,36 @@ function locateDestination(
     acceptedAreas.push(area);
   }
 
+  /**
+   * Moving an item to an end of a list easily carries the pointer a little past that end,
+   * so the list that was the destination until then keeps the item there.
+   */
+  const passedListEnd = (): LocatedDestination | null => {
+    const previous = dragging.context.destination;
+    const area = previous === null ? undefined : areas.get(previous.areaId);
+    if (area === undefined || area.disposed || area.options.disabled) return null;
+    if (dragging.sourceArea.options.swap && area === dragging.sourceArea) return null;
+    const rect = rectFor(area.element);
+    const geometries = itemsFor(area)
+      .filter((element) => area !== dragging.sourceArea || !dragging.sourceElements.includes(element))
+      .map((element) => ({ id: '', rect: rectFor(element) }))
+      .filter((geometry) => isRendered(geometry.rect));
+    const direction = directionFor(area, geometries);
+    if (direction === 'grid') return null;
+    const { x, y } = aim;
+    const end = direction === 'vertical'
+      ? { x, y: Math.min(Math.max(y, rect.top), rect.bottom) }
+      : { x: Math.min(Math.max(x, rect.left), rect.right), y };
+    const distance = Math.abs(end.x - x) + Math.abs(end.y - y);
+    const isBeside = direction === 'vertical'
+      ? x < rect.left || x > rect.right
+      : y < rect.top || y > rect.bottom;
+    if (isBeside || distance === 0 || distance > LIST_END_DISTANCE) return null;
+    if (isScrolled(area) || createsNestedCycle(dragging, area, areas)) return null;
+    aim = end;
+    return acceptsArea(area) ? destinationFor(area) : null;
+  };
+
   const directGeometries = acceptedAreas.map((area) => areaGeometry(
     area,
     rectFor,
@@ -1880,7 +1919,8 @@ function locateDestination(
     acceptsGroup: () => true,
   });
   if (area === undefined) {
-    return { rejection: null };
+    const passed = directAreas.length === 0 ? passedListEnd() : null;
+    return passed === null ? { rejection: null } : { rejection: null, destination: passed };
   }
   const scopeArea = areas.get(area.areaId);
   if (scopeArea === undefined) {
@@ -1895,6 +1935,22 @@ function locateDestination(
     rejection: null,
     destination: destinationFor(scopeArea),
   };
+}
+
+/** Whether an ancestor other than the page scrolls or clips the area, so its ends can be hidden. */
+function isScrolledContent(element: Element, window: Window): boolean {
+  const { body, documentElement } = element.ownerDocument;
+  for (
+    let ancestor = element.parentElement;
+    ancestor !== null && ancestor !== body && ancestor !== documentElement;
+    ancestor = ancestor.parentElement
+  ) {
+    const overflows = ancestor.scrollHeight > ancestor.clientHeight || ancestor.scrollWidth > ancestor.clientWidth;
+    if (!overflows) continue;
+    const { overflowX, overflowY } = window.getComputedStyle(ancestor);
+    if (overflowX !== 'visible' || overflowY !== 'visible') return true;
+  }
+  return false;
 }
 
 function isRendered(rect: RectSnapshot): boolean {

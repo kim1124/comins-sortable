@@ -245,6 +245,98 @@ test('a placeholder class that the application shows as a block stays a block', 
   await page.mouse.up();
 });
 
+for (const [name, query, id, edge, offset, beside, order] of [
+  ['5px above a list', '', 'c', 'top', 5, false, 'cabde'],
+  ['30px above a list', '', 'c', 'top', 30, false, 'cabde'],
+  ['36px above a list', '', 'c', 'top', 36, false, null],
+  ['30px below a list', '', 'c', 'bottom', 30, false, 'abdec'],
+  ['36px below a list', '', 'c', 'bottom', 36, false, null],
+  ['above and beside a list', '', 'c', 'top', 5, true, null],
+  ['30px left of a row', 'row', 'c', 'left', 30, false, 'cabde'],
+  ['30px right of a row', 'row', 'c', 'right', 30, false, 'abdec'],
+  ['36px left of a row', 'row', 'c', 'left', 36, false, null],
+  ['above a row', 'row', 'c', 'top', 5, false, null],
+  ['above a list that refuses the first place', 'refuse-first', 'c', 'top', 5, false, null],
+  ['above a list whose first item is hidden', 'hidden=a', 'c', 'top', 5, false, 'acbde'],
+  ['between two lists', 'above', 'c', 'top', 8, false, 'cabde'],
+] as const) {
+  for (const steps of [1, 12]) {
+    test(`releasing ${name} ends as the placeholder shows (${steps} steps)`, async ({ page }) => {
+      const errors = await openVanilla(page, `case=list&${query}`);
+      await beginDrag(page, 'list', id);
+      const list = (await page.locator('[data-comins-sortable-area="list"]').boundingBox())!;
+      const isVertical = edge === 'top' || edge === 'bottom';
+      const past = edge === 'top' ? list.y - offset
+        : edge === 'bottom' ? list.y + list.height + offset
+          : edge === 'left' ? list.x - offset : list.x + list.width + offset;
+      const across = isVertical ? (beside ? list.x - 5 : list.x + 40) : list.y + list.height / 2;
+      await page.mouse.move(isVertical ? across : past, isVertical ? past : across, { steps });
+      await waitForFrameworkRender(page);
+      const placeholder = page.locator('[data-comins-sortable-placeholder]');
+      if (order === null) {
+        await expect(placeholder).toBeHidden();
+      } else {
+        await expect(placeholder).toBeVisible();
+        const shown = await placeholder.evaluate((element) => Array.from(element.parentElement!.children)
+          .filter((child) => !child.hasAttribute('data-comins-sortable-dragging'))
+          .map((child) => child === element ? 'c' : child.getAttribute('data-sortable-id')).join(''));
+        expect(shown).toBe(order);
+      }
+      await page.mouse.up();
+      if (order === null) {
+        await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual([
+          query === 'refuse-first' ? expect.stringMatching(/outside|not-accepted/) : 'cancelled/outside',
+        ]);
+        expect(await domIds(page, 'list')).toEqual(['a', 'b', 'c', 'd', 'e']);
+        expect(errors).toEqual([]);
+      } else {
+        await expectDrop(page, errors, 'list/c', { list: [...order] }, 'reorder');
+      }
+    });
+  }
+}
+
+test('entering another list next to the end moves the item there', async ({ page }) => {
+  const errors = await openVanilla(page, 'case=list&above');
+  await beginDrag(page, 'list', 'c');
+  const list = (await page.locator('[data-comins-sortable-area="list"]').boundingBox())!;
+  const above = (await page.locator('[data-comins-sortable-area="above"]').boundingBox())!;
+  await page.mouse.move(list.x + 40, list.y - 8, { steps: 8 });
+  await page.mouse.move(above.x + 40, above.y + above.height - 3, { steps: 8 });
+  await waitForFrameworkRender(page);
+  await page.mouse.up();
+  await expectDrop(page, errors, 'list/c', { above: ['x', 'y', 'c'], list: ['a', 'b', 'd', 'e'] }, 'transfer');
+});
+
+test('the padding of a scrolling box around a list still cancels the move', async ({ page }) => {
+  await openVanilla(page, 'case=list');
+  await page.locator('[data-comins-sortable-area="list"]').evaluate((list) => {
+    const box = document.createElement('div');
+    box.style.cssText = 'height:200px;overflow:auto;padding:40px 0';
+    list.replaceWith(box);
+    box.append(list);
+  });
+  await beginDrag(page, 'list', 'c');
+  const list = (await page.locator('[data-comins-sortable-area="list"]').boundingBox())!;
+  await page.mouse.move(list.x + 40, list.y - 5, { steps: 8 });
+  await waitForFrameworkRender(page);
+  await expect(page.locator('[data-comins-sortable-placeholder]')).toBeHidden();
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
+});
+
+test('a column header above a card list is not an end of the list', async ({ page }) => {
+  await openVanilla(page, 'case=board');
+  await beginDrag(page, 'todo', 'b');
+  const header = (await page.locator('[data-column-header]').first().boundingBox())!;
+  await page.mouse.move(header.x + 40, header.y + header.height - 3, { steps: 8 });
+  await waitForFrameworkRender(page);
+  await expect(page.locator('[data-comins-sortable-placeholder]')).toBeHidden();
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => window.__patchFixture!.after.length)).toBe(1);
+  expect(await domIds(page, 'todo')).toEqual(['a', 'b', 'c']);
+});
+
 for (const ending of ['drop', 'escape', 'elsewhere']) {
   test(`focus that the application moves into the dragged item during the drag survives (${ending})`, async ({ page }) => {
     const errors = await openVanilla(page, 'case=list');

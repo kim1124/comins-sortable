@@ -1,5 +1,5 @@
 import { createSortable } from '../../src/index.js';
-import type { AfterDragResult, SortableChange } from '../../src/core.js';
+import type { AfterDragResult, DragContext, SortableChange } from '../../src/core.js';
 
 /**
  * Regression fixtures selected with `?case=board` and `?case=hidden`.
@@ -64,6 +64,7 @@ function mountBoard(app: Element, query: URLSearchParams): void {
 
 /**
  * `hidden` is a comma-separated list of items that are filtered out with display: none.
+ * `above` puts a second list 16px above the first one, and `refuse-first` refuses the first place.
  * `tag` and `css` set the element and the class style of the items; `placeholder` styles a
  * class of the placeholder.
  * `link` makes each item itself a link that contains the drag handle.
@@ -81,6 +82,11 @@ function mountList(app: Element, query: URLSearchParams): void {
     if (hidden.has(id)) card.style.display = 'none';
     list.append(card);
   }
+  const above = element('div', { style: 'margin-bottom:16px' });
+  if (query.has('above')) {
+    for (const id of ['x', 'y']) above.append(element('div', { 'data-sortable-id': id }, id));
+    app.append(above);
+  }
   app.append(list);
   if (query.has('css')) {
     app.append(element('style', {}, `.patch-item { ${query.get('css')} } .patch-placeholder { ${query.get('placeholder') ?? ''} }`));
@@ -88,12 +94,14 @@ function mountList(app: Element, query: URLSearchParams): void {
   const dragOverlay = {
     render: ({ container }: { container: HTMLElement }) => { container.textContent = 'overlay'; return { destroy() {} }; },
   };
-  createSortable(list, {
+  const sortable = createSortable(list, {
     areaId: 'list', item: ':scope > [data-sortable-id]', animation: Number(query.get('animation') ?? 0),
     ...(query.has('css') ? { ignore: 'button', placeholder: { className: 'patch-placeholder' } } : {}),
+    ...(query.has('refuse-first') ? { accept: (context: DragContext) => context.destination?.index !== 0 } : {}),
     ...(query.has('overlay') ? { dragOverlay } : {}),
     ...(query.has('link') ? { handle: '[data-test-handle]' } : {}), ...callbacks,
   });
+  if (query.has('above')) sortable.registerArea(above, { areaId: 'above', item: ':scope > [data-sortable-id]' });
 }
 
 export function mountPatchFixture(app: Element, query: URLSearchParams): void {
