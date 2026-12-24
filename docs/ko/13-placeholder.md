@@ -62,6 +62,9 @@ consumer class 또는 공개 CSS 변수를 재정의할 수 있습니다.
 비교하고, 거부 시 표시가 숨겨지며 대상·드래그 카드에 테두리가 나타나는 장면을
 보여줍니다. 스크롤 경계 피드백은 `auto-scroll` 예제에서 확인합니다.
 
+0.1.9 다음 버전부터 Placeholder는 항목처럼 블록이나 인라인 블록으로 표시됩니다.
+`placeholder.className`에서 `display`를 따로 정하면 그 값을 따릅니다.
+
 Placeholder는 consumer item 데이터를 복사하지 않습니다. drop, cancel, error,
 unmount 또는 destroy의 모든 종료 경로에서 제거됩니다.
 
