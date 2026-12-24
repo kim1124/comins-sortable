@@ -100,3 +100,8 @@ Presses that do not start a drag, the next click, keyboard clicks and
 capture listeners above it can still receive it. React runs `onClickCapture` from
 its root, so those handlers still run even when they are on an item. Use `onClick`
 for item actions.
+
+If your application sets a flag in `onDragStart` to ignore that click and resets
+it only in the click handler, remove the flag or reset it on the next
+`pointerdown`. The click no longer arrives, so the next ordinary click would be
+ignored instead.

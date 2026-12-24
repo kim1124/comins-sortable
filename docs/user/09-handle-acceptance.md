@@ -126,8 +126,8 @@ lists, give the lists a different group name instead of rejecting columns in
 `accept`.
 
 Once an inner area accepts the item, the `put` and `accept` of the areas around
-it are not checked. If an outer `accept` blocked moves in nested areas in 0.1.9,
-put that rule on the nested areas. A disabled outer area still blocks the move.
+it are not checked. If an outer `put` or `accept` blocked moves in nested areas
+in 0.1.9, put that rule on the nested areas. A disabled outer area still blocks the move.
 
 While the pointer is over a rejected destination or a non-sortable sibling in
 the same host, the target and drag preview expose

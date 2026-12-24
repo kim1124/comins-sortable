@@ -83,7 +83,12 @@ Playground:
 The package keeps move feedback aligned with viewport pointer coordinates in
 verified two-dimensional transform, filter and containment contexts. Original
 items stay in their consumer-owned parent; completion/cancellation restores
-source styles and clears feedback.
+source styles and clears feedback. A move drag restores `boxSizing`, `display`,
+`height`, `left`, `margin`, `pointerEvents`, `position`, `top`, `transform`,
+`transition`, `width` and `zIndex`, including values that `onDragStart`, `onDrag`
+and `onInsertDragArea` write to the item. After 0.1.9, values that the application
+writes at another time during the drag, such as in `onChange`, are kept. Remove
+any other style that you add for the drag, such as `opacity`, in `onAfterDrag`.
 
 Ancestor scrolling and placeholder relocation can change the fixed-position
 coordinate basis. The package re-anchors after scrolling and within the same

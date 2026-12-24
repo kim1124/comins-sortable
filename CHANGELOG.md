@@ -11,6 +11,7 @@ All notable behavior and public API changes to this project are recorded here.
 - Fix wrong insertion positions in lists that contain `display: none` items.
 - Fix errors when React and Svelte update several areas with options created on every render.
 - Keep item styles, focus and position values that the application changes during a drag.
+- Fix inline `margin` and `transition` values written for one side or part, such as `marginBottom`, being lost after a drag.
 - Fix the first insertion position with `swapThreshold` in another area, and multi-drag selections left behind after a transfer.
 - Fix the Svelte action keeping the previous `item` selector when only that option changes.
 
@@ -21,20 +22,24 @@ All notable behavior and public API changes to this project are recorded here.
 - `display: none` 항목이 있는 목록에서 삽입 위치가 어긋나던 문제를 수정했습니다.
 - React와 Svelte에서 렌더마다 새로 만든 옵션으로 여러 영역을 갱신할 때 오류가 나던 문제를 수정했습니다.
 - 드래그 중 앱이 바꾼 항목의 스타일, 포커스, 위치 값을 유지합니다.
+- `marginBottom`처럼 일부만 쓴 인라인 `margin`과 `transition` 값이 드래그 뒤 사라지던 문제를 수정했습니다.
 - 다른 영역에 처음 들어갈 때 `swapThreshold`의 삽입 위치가 어긋나던 문제와, 이동 뒤 `multiDrag` 선택이 남던 문제를 수정했습니다.
 - Svelte 액션에서 `item` 선택자만 바꾸면 이전 선택자가 남던 문제를 수정했습니다.
-- 동작 변경: 안쪽 영역이 항목을 받으면 이를 감싼 영역의 `put`과 `accept`는 확인하지 않습니다. 바깥 `accept`로 안쪽 이동을 막았다면 그 조건을 안쪽 영역으로 옮깁니다.
+- 동작 변경: 안쪽 영역이 항목을 받으면 이를 감싼 영역의 `put`과 `accept`는 확인하지 않습니다. 바깥 `put`이나 `accept`로 안쪽 이동을 막았다면 그 조건을 안쪽 영역으로 옮깁니다.
+- 확인할 점: 드래그 뒤의 click을 무시하려고 앱에 둔 플래그가 click 처리기에서만 풀린다면, 제거하거나 다음 `pointerdown`에서 끕니다. 그 click이 더는 오지 않아 다음 클릭이 무시됩니다.
 
 ### Behavior and compatibility
 
 - A nested area with a different group name whose `put` does not take the dragged item no longer blocks a move in the surrounding area of the item's group. If the nested group takes the item but its `accept` returns `false` or it is disabled, the move is still rejected instead of falling through to the outer area.
-- Once a nested area accepts the item, the `put` and `accept` of the areas around it are not checked. If an outer `accept` blocked moves in nested areas in 0.1.9, put that rule on the nested areas. A disabled outer area still blocks the move.
+- Once a nested area accepts the item, the `put` and `accept` of the areas around it are not checked. If an outer `put` or `accept` blocked moves in nested areas in 0.1.9, put that rule on the nested areas. A disabled outer area still blocks the move.
 - Only the click that follows an activated drag is suppressed. Ordinary clicks, presses below `activationDistance`, keyboard clicks and `element.click()` still run. Capture listeners above the area can still receive the click. This includes every React `onClickCapture` handler, even one on an item, because React runs them from its root.
+- If the application sets a flag when a drag starts to ignore the click after it, and only the click handler resets the flag, remove it or reset it on the next `pointerdown`. That click no longer arrives, so the flag would swallow the next ordinary click.
+- The drag still restores its own style properties, such as `transform`, `zIndex` and `width`, when `onDragStart`, `onDrag` or `onInsertDragArea` writes them to the dragged item, also through a synchronous render. Values written at another time, such as in `onChange`, are kept. Other properties, such as `opacity`, are never restored; remove them in `onAfterDrag`.
 - React, Vue and Svelte validate an `itemKey` change during the update when it produces different item IDs, so a duplicate is reported before the next drag. When the previous `itemKey` was a function, only item objects kept from the previous list are compared; other duplicates are reported to `onError` when the next drag starts. An inline function that returns the same IDs is not treated as a change.
 - When a drag enters another area below its `swapThreshold`, the item starts at the pointer position instead of the front of the list.
 - Vanilla moves and rollbacks reinsert only the items that moved. If the application changes the item list before a rollback, all items can still be reinserted.
 - In React, Vue and Svelte, an item moved to another area is rendered as a new element, so focus and inline styles set on the old element are not carried over.
-- The public API and dependencies are unchanged. Only applications that used an outer `accept` or `put` to block nested moves need to change.
+- The public API and dependencies are unchanged. Applications that used an outer `accept` or `put` to block nested moves, or their own flag to ignore the click after a drag, need to change as described above.
 
 ## 0.1.9
 
