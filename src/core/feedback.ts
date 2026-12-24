@@ -103,15 +103,23 @@ export function createFeedback(
   const followSourceDisplay = (parent: Element): void => {
     if (parent === displayParent) return;
     displayParent = parent;
-    const readDisplay = (): string => platform.window.getComputedStyle(placeholder).display;
-    const current = readDisplay();
+    const current = platform.window.getComputedStyle(placeholder).display;
     const display = placeholderDisplay(sourceDisplay, current);
     if (display === null) return;
-    // Leave a display that the application chose for the placeholder class.
-    const className = placeholder.className;
-    placeholder.className = '';
-    const chosen = readDisplay() !== current;
-    placeholder.className = className;
+    // Leave a display that the application chose for the placeholder class. When it is the
+    // default of the tag, only an element with another default shows that it was chosen.
+    const probe = source.ownerDocument.createElement(current.startsWith('inline') ? 'div' : 'span');
+    parent.insertBefore(probe, placeholder);
+    const placeholderClassName = placeholder.className;
+    const isChosenFor = (element: Element): boolean => {
+      element.className = placeholderClassName;
+      const withClass = platform.window.getComputedStyle(element).display;
+      element.className = '';
+      return platform.window.getComputedStyle(element).display !== withClass;
+    };
+    const chosen = isChosenFor(placeholder) || isChosenFor(probe);
+    placeholder.className = placeholderClassName;
+    probe.remove();
     if (chosen) return;
     styledPlaceholder.style.display = display;
     // An empty inline block sits on the baseline and would make its line taller.
@@ -155,6 +163,12 @@ export function createFeedback(
       const parts: readonly StyleProperty[] = SHORTHAND_PARTS[shorthand];
       // Without any part the application removed the whole value or wrote a CSS variable.
       if (!parts.some((part) => changed.has(part)) || parts.every((part) => !styledSource.style[part])) continue;
+      // The drag cannot mark the behavior part, so it does not tell whether all were written.
+      if (parts.every((part) => changed.has(part) || part === 'transitionBehavior')) {
+        changed.add(shorthand);
+        for (const part of parts) changed.add(part);
+        continue;
+      }
       // Otherwise the parts describe the value. Only an original variable stays as well,
       // because its own parts read as empty; the changed parts are written over it.
       changed.delete(shorthand);

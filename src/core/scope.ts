@@ -1666,8 +1666,6 @@ function locateDestination(
   const groupAcceptance = new Map<ScopeArea, boolean>();
   const destinations = new Map<ScopeArea, LocatedDestination>();
   const itemsByArea = new Map<ScopeArea, Element[]>();
-  // The point that index calculations use. It differs from the pointer only past a list end.
-  let aim = { x: pointer.clientX, y: pointer.clientY };
   const itemsFor = (area: ScopeArea): Element[] => {
     let items = itemsByArea.get(area);
     if (items === undefined) {
@@ -1730,8 +1728,8 @@ function locateDestination(
     // Grid feedback follows the grabbed card's center, independently of where
     // its handle was pressed. Area hits and swap targets still use the pointer.
     const point = direction === 'grid'
-      ? { x: aim.x + dragging.gridOffset.x, y: aim.y + dragging.gridOffset.y }
-      : aim;
+      ? { x: pointer.clientX + dragging.gridOffset.x, y: pointer.clientY + dragging.gridOffset.y }
+      : { x: pointer.clientX, y: pointer.clientY };
     const previous = dragging.context.destination;
     const currentPlaceholder = dragging.feedback?.placeholder;
     const placeholderRect = currentPlaceholder?.getBoundingClientRect();
@@ -1874,26 +1872,41 @@ function locateDestination(
     const previous = dragging.context.destination;
     const area = previous === null ? undefined : areas.get(previous.areaId);
     if (area === undefined || area.disposed || area.options.disabled) return null;
-    if (dragging.sourceArea.options.swap && area === dragging.sourceArea) return null;
-    const rect = rectFor(area.element);
-    const geometries = itemsFor(area)
-      .filter((element) => area !== dragging.sourceArea || !dragging.sourceElements.includes(element))
-      .map((element) => ({ id: '', rect: rectFor(element) }))
-      .filter((geometry) => isRendered(geometry.rect));
-    const direction = directionFor(area, geometries);
+    // Within the source area a swap needs a target, and a copy shows no placeholder.
+    if (area === dragging.sourceArea && (area.options.swap || dragging.transferMode === 'copy')) return null;
+    const allElements = itemsFor(area);
+    const elements = allElements.filter((element) => (
+      area !== dragging.sourceArea || !dragging.sourceElements.includes(element)
+    ));
+    const rendered = elements
+      .map((element, index) => ({ index, geometry: { id: '', rect: rectFor(element) } }))
+      .filter(({ geometry }) => isRendered(geometry.rect));
+    const direction = directionFor(area, rendered.map(({ geometry }) => geometry));
     if (direction === 'grid') return null;
-    const { x, y } = aim;
-    const end = direction === 'vertical'
-      ? { x, y: Math.min(Math.max(y, rect.top), rect.bottom) }
-      : { x: Math.min(Math.max(x, rect.left), rect.right), y };
-    const distance = Math.abs(end.x - x) + Math.abs(end.y - y);
-    const isBeside = direction === 'vertical'
-      ? x < rect.left || x > rect.right
-      : y < rect.top || y > rect.bottom;
-    if (isBeside || distance === 0 || distance > LIST_END_DISTANCE) return null;
+    const { clientX: x, clientY: y } = pointer;
+    const { left, right, top, bottom } = rectFor(area.element);
+    const [position, start, end, isBeside] = direction === 'vertical'
+      ? [y, top, bottom, x < left || x > right] as const
+      : [x, left, right, y < top || y > bottom] as const;
+    // Hit tests leave out the end edge itself, so a pointer exactly on it is past the end.
+    const isPastStart = position < start;
+    if (isBeside || (!isPastStart && position < end)) return null;
+    if ((isPastStart ? start - position : position - end) > LIST_END_DISTANCE) return null;
+    const first = rendered[0];
+    const last = rendered[rendered.length - 1];
+    // In a reversed or right-to-left list the first item is at the other end.
+    if (first !== undefined && last !== undefined && (direction === 'vertical'
+      ? first.geometry.rect.top > last.geometry.rect.top
+      : first.geometry.rect.left > last.geometry.rect.left)) return null;
     if (isScrolled(area) || createsNestedCycle(dragging, area, areas)) return null;
-    aim = end;
-    return acceptsArea(area) ? destinationFor(area) : null;
+    const index = isPastStart ? first?.index ?? 0 : last === undefined ? elements.length : last.index + 1;
+    const destination: LocatedDestination = {
+      area,
+      location: { areaId: area.options.areaId, index },
+      before: elements[index] ?? trailingNonSortableSibling(area, allElements),
+    };
+    destinations.set(area, destination);
+    return acceptsArea(area) ? destination : null;
   };
 
   const directGeometries = acceptedAreas.map((area) => areaGeometry(
@@ -1937,11 +1950,11 @@ function locateDestination(
   };
 }
 
-/** Whether an ancestor other than the page scrolls or clips the area, so its ends can be hidden. */
+/** Whether the area or a box around it, except the page, scrolls or clips, so an end can be hidden. */
 function isScrolledContent(element: Element, window: Window): boolean {
   const { body, documentElement } = element.ownerDocument;
   for (
-    let ancestor = element.parentElement;
+    let ancestor: Element | null = element;
     ancestor !== null && ancestor !== body && ancestor !== documentElement;
     ancestor = ancestor.parentElement
   ) {

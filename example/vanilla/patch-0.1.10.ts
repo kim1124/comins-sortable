@@ -65,6 +65,7 @@ function mountBoard(app: Element, query: URLSearchParams): void {
 /**
  * `hidden` is a comma-separated list of items that are filtered out with display: none.
  * `above` puts a second list 16px above the first one, and `refuse-first` refuses the first place.
+ * `threshold` sets `swapThreshold`, `copy` copies items out of the list, and `list` styles it.
  * `tag` and `css` set the element and the class style of the items; `placeholder` styles a
  * class of the placeholder.
  * `link` makes each item itself a link that contains the drag handle.
@@ -82,6 +83,7 @@ function mountList(app: Element, query: URLSearchParams): void {
     if (hidden.has(id)) card.style.display = 'none';
     list.append(card);
   }
+  list.style.cssText += query.get('list') ?? '';
   const above = element('div', { style: 'margin-bottom:16px' });
   if (query.has('above')) {
     for (const id of ['x', 'y']) above.append(element('div', { 'data-sortable-id': id }, id));
@@ -98,10 +100,14 @@ function mountList(app: Element, query: URLSearchParams): void {
     areaId: 'list', item: ':scope > [data-sortable-id]', animation: Number(query.get('animation') ?? 0),
     ...(query.has('css') ? { ignore: 'button', placeholder: { className: 'patch-placeholder' } } : {}),
     ...(query.has('refuse-first') ? { accept: (context: DragContext) => context.destination?.index !== 0 } : {}),
+    ...(query.has('threshold') ? { swapThreshold: Number(query.get('threshold')) } : {}),
+    ...(query.has('copy') ? { group: { name: 'items', pull: 'copy' as const } } : {}),
     ...(query.has('overlay') ? { dragOverlay } : {}),
     ...(query.has('link') ? { handle: '[data-test-handle]' } : {}), ...callbacks,
   });
-  if (query.has('above')) sortable.registerArea(above, { areaId: 'above', item: ':scope > [data-sortable-id]' });
+  if (query.has('above')) sortable.registerArea(above, {
+    areaId: 'above', item: ':scope > [data-sortable-id]',
+  });
 }
 
 export function mountPatchFixture(app: Element, query: URLSearchParams): void {

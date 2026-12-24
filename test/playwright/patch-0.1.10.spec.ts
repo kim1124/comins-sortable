@@ -179,6 +179,7 @@ for (const [query, time] of [
     ['a variable of which the application changes one part', '--gap: 6px; margin: var(--gap);', { marginBottom: '12px' }, { computed: '6px 6px 12px', marginBottom: '12px' }],
     ['a shorthand that the application replaces', 'margin: 0px 8px; transition: transform 2s linear;', { margin: '0px 5px', transition: 'opacity 2s' }, { margin: '0px 5px', transition: 'opacity 2s' }],
     ['a shorthand that the application turns off', 'margin: 8px; transition: transform 2s linear;', { margin: '0px', transition: 'none' }, { margin: '0px', transition: 'none' }],
+    ['nothing until the application writes a shorthand', '', { margin: '0px', transition: 'opacity 2s' }, { margin: '0px', transition: 'opacity 2s' }],
     ['a shorthand that the application removes', '--gap: 6px; margin: var(--gap); transition: opacity 2s;', { margin: '', transition: '' }, { margin: '', marginTop: '', transition: '', transitionDuration: '' }],
     ['a shorthand that the application replaces with a variable', '--gap: 6px; margin: 8px;', { margin: 'var(--gap)' }, { margin: 'var(--gap)' }],
   ] as const) {
@@ -238,8 +239,8 @@ for (const [name, query] of [
   });
 }
 
-test('a placeholder class that the application shows as a block stays a block', async ({ page }) => {
-  await openVanilla(page, new URLSearchParams({ case: 'list', tag: 'a', css: inlineBlock, placeholder: 'display: block;' }).toString());
+for (const tag of ['a', 'div']) test(`a placeholder class that the application shows as a block stays a block (${tag})`, async ({ page }) => {
+  await openVanilla(page, new URLSearchParams({ case: 'list', tag, css: inlineBlock, placeholder: 'display: block;' }).toString());
   await pressAndMove(page, 'c');
   await expect(page.locator('[data-comins-sortable-placeholder]')).toHaveCSS('display', 'block');
   await page.mouse.up();
@@ -295,6 +296,68 @@ for (const [name, query, id, edge, offset, beside, order] of [
     });
   }
 }
+
+for (const edge of ['top', 'bottom', 'left', 'right'] as const) {
+  test(`stopping exactly on the ${edge} edge of a list does not end the drop there`, async ({ page }) => {
+    const isVertical = edge === 'top' || edge === 'bottom';
+    const errors = await openVanilla(page, `case=list${isVertical ? '' : '&row'}`);
+    // Whole pixels, so that the pointer can stop on the edge itself.
+    await page.locator('[data-comins-sortable-area="list"]').evaluate((list) => {
+      (list as HTMLElement).style.cssText += 'box-sizing:border-box;position:absolute;left:300px;top:200px;width:600px;height:400px;align-content:start';
+    });
+    await beginDrag(page, 'list', 'c');
+    const at = (offset: number): [number, number] => ({
+      top: [340, 200 - offset], bottom: [340, 600 + offset], left: [300 - offset, 230], right: [900 + offset, 230],
+    } as Record<string, [number, number]>)[edge]!;
+    for (const offset of [-4, 0, 5]) {
+      await page.mouse.move(...at(offset));
+      await waitForFrameworkRender(page);
+      await expect(page.locator('[data-comins-sortable-placeholder]')).toBeVisible();
+    }
+    await page.mouse.up();
+    const isStart = edge === 'top' || edge === 'left';
+    await expectDrop(page, errors, 'list/c', { list: isStart ? ['c', 'a', 'b', 'd', 'e'] : ['a', 'b', 'd', 'e', 'c'] }, 'reorder');
+  });
+}
+
+for (const [name, query, scrollTop, edge] of [
+  ['that scrolls itself', 'list=height:120px;overflow:auto', 60, 'top'],
+  ['whose items run from right to left', 'row&list=direction:rtl', 0, 'right'],
+  ['whose items run from bottom to top', 'list=display:flex;flex-direction:column-reverse', 0, 'top'],
+  ['that copies its items', 'copy', 0, 'top'],
+] as const) {
+  test(`going past the end of a list ${name} still cancels the move`, async ({ page }) => {
+    const errors = await openVanilla(page, `case=list&${query}`);
+    const area = page.locator('[data-comins-sortable-area="list"]');
+    await area.evaluate((list, top) => { list.scrollTop = top; }, scrollTop);
+    const box = (await area.boundingBox())!;
+    const source = (await item(page, 'list', 'c').boundingBox())!;
+    await page.mouse.move(source.x + 20, source.y + source.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(source.x + 30, source.y + source.height / 2, { steps: 2 });
+    if (edge === 'top') await page.mouse.move(box.x + 40, box.y - 5);
+    else await page.mouse.move(box.x + box.width + 5, box.y + box.height / 2);
+    await waitForFrameworkRender(page);
+    await page.mouse.up();
+    await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
+    expect(await domIds(page, 'list')).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('going past the end of another list with swapThreshold drops at that end', async ({ page }) => {
+  const errors = await openVanilla(page, 'case=list&above&threshold=1&list=padding:0;border:0');
+  await page.locator('[data-comins-sortable-area="above"]').evaluate((list) => { (list as HTMLElement).style.marginBottom = '60px'; });
+  await beginDrag(page, 'above', 'x');
+  const first = (await item(page, 'list', 'a').boundingBox())!;
+  await page.mouse.move(first.x + 40, first.y + first.height - 3, { steps: 6 });
+  await waitForFrameworkRender(page);
+  const list = (await page.locator('[data-comins-sortable-area="list"]').boundingBox())!;
+  await page.mouse.move(first.x + 40, list.y - 5, { steps: 1 });
+  await waitForFrameworkRender(page);
+  await page.mouse.up();
+  await expectDrop(page, errors, 'above/x', { above: ['y'], list: ['x', 'a', 'b', 'c', 'd', 'e'] }, 'transfer');
+});
 
 test('entering another list next to the end moves the item there', async ({ page }) => {
   const errors = await openVanilla(page, 'case=list&above');
