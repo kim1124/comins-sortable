@@ -96,6 +96,29 @@ export function createFeedback(
   const placeholder = source.ownerDocument.createElement(source.tagName);
   const styledPlaceholder = asStyledElement(placeholder);
   const rect = source.getBoundingClientRect();
+  const { display: sourceDisplay, verticalAlign: sourceAlign } = platform.window.getComputedStyle(source);
+  let displayParent: Element | null = null;
+  // The placeholder has the tag of the item but not its classes, so a link that is styled
+  // as a block would leave an inline placeholder, which has no height.
+  const followSourceDisplay = (parent: Element): void => {
+    if (parent === displayParent) return;
+    displayParent = parent;
+    const readDisplay = (): string => platform.window.getComputedStyle(placeholder).display;
+    const current = readDisplay();
+    const display = placeholderDisplay(sourceDisplay, current);
+    if (display === null) return;
+    // Leave a display that the application chose for the placeholder class.
+    const className = placeholder.className;
+    placeholder.className = '';
+    const chosen = readDisplay() !== current;
+    placeholder.className = className;
+    if (chosen) return;
+    styledPlaceholder.style.display = display;
+    // An empty inline block sits on the baseline and would make its line taller.
+    if (display === 'inline-block') {
+      styledPlaceholder.style.verticalAlign = sourceAlign === 'baseline' ? 'top' : sourceAlign;
+    }
+  };
   const fixedLayout = fixedFeedbackLayout(source, previewParent ?? source.parentElement, platform.window);
   const width = fixedLayout?.width || rect.width;
   const height = fixedLayout?.height || rect.height;
@@ -319,6 +342,7 @@ export function createFeedback(
     },
     place(parent, before) {
       parent.insertBefore(placeholder, before);
+      followSourceDisplay(parent);
     },
     clear() {
       placeholder.remove();
@@ -382,6 +406,16 @@ function sanitizeDragPreview(element: Element): void {
 
 function placeholderClassNames(className: string | undefined): readonly string[] {
   return className === undefined ? [] : className.trim().split(/\s+/).filter(Boolean);
+}
+
+/** The display that gives the placeholder the box of the item, or null when it has one. */
+function placeholderDisplay(source: string, placeholder: string): string | null {
+  const isInline = (display: string): boolean => display.startsWith('inline');
+  if (/^(?:block|flex|grid|flow-root|list-item|table)$/.test(source)) {
+    return isInline(placeholder) ? 'block' : null;
+  }
+  if (/^inline-/.test(source)) return /^inline-/.test(placeholder) ? null : 'inline-block';
+  return null;
 }
 
 function asStyledElement(element: Element): StyledElement {

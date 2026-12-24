@@ -152,6 +152,20 @@ for (const ending of ['drop', 'escape']) {
   });
 }
 
+/** Starts a drag where beginDrag cannot: on a link, or with an overlay that only hides the item. */
+async function pressAndMove(page: Page, id: string): Promise<void> {
+  const box = (await item(page, 'list', id).boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 30, box.y + box.height / 2, { steps: 2 });
+  await expect(page.locator('[data-comins-sortable-dragging]')).toHaveCount(1);
+}
+
+async function moveBefore(page: Page, id: string): Promise<void> {
+  const box = (await item(page, 'list', id).boundingBox())!;
+  await movePointerToDropTarget(page, { x: box.x + 4, y: box.y + 4 }, 'list', id);
+}
+
 for (const [query, time] of [
   ['case=list', 'drag'], ['case=list', 'change'], ['case=list&overlay', 'drag'], ['case=list&overlay', 'change'],
 ] as const) {
@@ -172,19 +186,13 @@ for (const [query, time] of [
       const errors = await openVanilla(page, query);
       const source = item(page, 'list', 'a');
       await source.evaluate((element, css) => { (element as HTMLElement).style.cssText = css; }, before);
-      // With an overlay the source is only hidden, and beginDrag expects it to be dragged itself.
-      const start = (await source.boundingBox())!;
-      await page.mouse.move(start.x + 20, start.y + start.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(start.x + 30, start.y + start.height / 2, { steps: 2 });
-      await expect(page.locator('[data-comins-sortable-dragging]')).toHaveCount(1);
+      await pressAndMove(page, 'a');
       await source.evaluate((element, [styles, when]) => {
         const write = (): void => { Object.assign((element as HTMLElement).style, styles); };
         if (when === 'drag') write();
         else window.__patchFixture!.onChange = write;
       }, [during, time] as const);
-      const target = (await item(page, 'list', 'd').boundingBox())!;
-      await movePointerToDropTarget(page, { x: target.x + 20, y: target.y + 2 }, 'list', 'd');
+      await moveBefore(page, 'd');
       await page.mouse.up();
       await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['dropped/drop']);
       expect(errors).toEqual([]);
@@ -195,6 +203,47 @@ for (const [query, time] of [
     });
   }
 }
+
+const block = 'display: block; padding: 12px;';
+const inlineBlock = 'display: inline-block; box-sizing: border-box; width: 60px; padding: 12px 0;';
+for (const [name, query] of [
+  ['links styled as blocks', { tag: 'a', css: block }],
+  ['spans styled as flex rows', { tag: 'span', css: block.replace('block', 'flex') }],
+  ['blocks', { css: block }],
+  ['links with a placeholder that the application shows', { tag: 'a', css: block, placeholder: 'display: grid;' }],
+  ['links in a row', { tag: 'a', css: inlineBlock }],
+  ['blocks styled as inline blocks', { css: inlineBlock }],
+  ['aligned inline blocks', { css: `${inlineBlock} vertical-align: middle;` }],
+  ['links in a flex row', { row: '', tag: 'a', css: 'padding: 12px;' }],
+] as const) {
+  test(`the other items make room for a dragged item among ${name}`, async ({ page }) => {
+    const errors = await openVanilla(page, new URLSearchParams({ case: 'list', ...query }).toString());
+    // The items around the dragged one, in the order of their places.
+    const boxes = (ids: readonly string[]) => page.evaluate((names) => names.map((id) => {
+      const { x, y } = document.querySelector(`[data-sortable-id="${id}"]`)!.getBoundingClientRect();
+      return [Math.round(x), Math.round(y)];
+    }), ids);
+    const places = await boxes(['a', 'b', 'c', 'd', 'e']);
+    const height = () => page.evaluate(() => document.querySelector('[data-comins-sortable-area="list"]')!.getBoundingClientRect().height);
+    const initialHeight = await height();
+    await pressAndMove(page, 'c');
+    expect(await boxes(['a', 'b', 'd', 'e'])).toEqual([places[0], places[1], places[3], places[4]]);
+    await moveBefore(page, 'a');
+    expect(await boxes(['a', 'b', 'd', 'e'])).toEqual([places[1], places[2], places[3], places[4]]);
+    expect(await height()).toBeCloseTo(initialHeight, 1);
+    const shown = await page.locator('[data-comins-sortable-placeholder]').evaluate((element) => getComputedStyle(element).display);
+    if ('placeholder' in query) expect(shown).toBe('grid');
+    await page.mouse.up();
+    await expectDrop(page, errors, 'list/c', { list: ['c', 'a', 'b', 'd', 'e'] }, 'reorder');
+  });
+}
+
+test('a placeholder class that the application shows as a block stays a block', async ({ page }) => {
+  await openVanilla(page, new URLSearchParams({ case: 'list', tag: 'a', css: inlineBlock, placeholder: 'display: block;' }).toString());
+  await pressAndMove(page, 'c');
+  await expect(page.locator('[data-comins-sortable-placeholder]')).toHaveCSS('display', 'block');
+  await page.mouse.up();
+});
 
 for (const ending of ['drop', 'escape', 'elsewhere']) {
   test(`focus that the application moves into the dragged item during the drag survives (${ending})`, async ({ page }) => {

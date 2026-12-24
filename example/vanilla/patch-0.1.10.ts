@@ -64,27 +64,33 @@ function mountBoard(app: Element, query: URLSearchParams): void {
 
 /**
  * `hidden` is a comma-separated list of items that are filtered out with display: none.
+ * `tag` and `css` set the element and the class style of the items; `placeholder` styles a
+ * class of the placeholder.
  * `link` makes each item itself a link that contains the drag handle.
  */
 function mountList(app: Element, query: URLSearchParams): void {
   const hidden = new Set((query.get('hidden') ?? '').split(','));
   const horizontal = query.has('row');
-  const list = element('div', { style: horizontal ? 'display:flex;gap:12px' : '' });
+  const list = element('div', { style: horizontal ? 'display:flex;gap:12px' : query.has('css') ? 'display:block' : '' });
   for (const id of ['a', 'b', 'c', 'd', 'e']) {
     const card = query.has('link')
       ? element('a', { 'data-sortable-id': id, href: `#opened-${id}`, style: 'display:block' })
-      : element('div', { 'data-sortable-id': id }, id);
+      : element(query.get('tag') ?? 'div', { 'data-sortable-id': id, class: 'patch-item' }, id);
     if (query.has('link')) card.append(element('span', { 'data-test-handle': '' }, `:: ${id}`));
     if (horizontal) card.style.width = '80px';
     if (hidden.has(id)) card.style.display = 'none';
     list.append(card);
   }
   app.append(list);
+  if (query.has('css')) {
+    app.append(element('style', {}, `.patch-item { ${query.get('css')} } .patch-placeholder { ${query.get('placeholder') ?? ''} }`));
+  }
   const dragOverlay = {
     render: ({ container }: { container: HTMLElement }) => { container.textContent = 'overlay'; return { destroy() {} }; },
   };
   createSortable(list, {
     areaId: 'list', item: ':scope > [data-sortable-id]', animation: Number(query.get('animation') ?? 0),
+    ...(query.has('css') ? { ignore: 'button', placeholder: { className: 'patch-placeholder' } } : {}),
     ...(query.has('overlay') ? { dragOverlay } : {}),
     ...(query.has('link') ? { handle: '[data-test-handle]' } : {}), ...callbacks,
   });
