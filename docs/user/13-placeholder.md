@@ -90,7 +90,9 @@ source styles and clears feedback. A move drag restores `boxSizing`, `display`,
 `height`, `left`, `margin`, `pointerEvents`, `position`, `top`, `transform`,
 `transition`, `width` and `zIndex`, including values that `onDragStart`, `onDrag`
 and `onInsertDragArea` write to the item. After 0.1.9, values that the application
-writes at another time during the drag, such as in `onChange`, are kept. Remove
+writes at another time during the drag, such as in `onChange`, are kept. A value
+that equals the one of the drag, such as `pointerEvents: 'none'`, cannot be told
+apart and is restored; write it in `onAfterDrag` instead. Remove
 any other style that you add for the drag, such as `opacity`, in `onAfterDrag`.
 
 Ancestor scrolling and placeholder relocation can change the fixed-position

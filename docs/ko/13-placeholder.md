@@ -88,7 +88,8 @@ viewport 좌표에 맞춥니다. 원본 항목은 소비자가 소유한 부모�
 `boxSizing`, `display`, `height`, `left`, `margin`, `pointerEvents`, `position`, `top`,
 `transform`, `transition`, `width`, `zIndex`를 복구하며, `onDragStart`, `onDrag`,
 `onInsertDragArea`에서 항목에 쓴 값도 함께 되돌립니다. 0.1.9 다음 버전부터는 `onChange`처럼
-드래그 중 다른 시점에 앱이 쓴 값을 유지합니다. `opacity`처럼 드래그용으로 추가한 다른 스타일은
+드래그 중 다른 시점에 앱이 쓴 값을 유지합니다. 다만 `pointerEvents: 'none'`처럼 드래그가 쓰는
+값과 같으면 구분할 수 없어 되돌리므로, 이런 값은 `onAfterDrag`에서 씁니다. `opacity`처럼 드래그용으로 추가한 다른 스타일은
 `onAfterDrag`에서 제거합니다.
 
 조상 스크롤과 placeholder 이동은 fixed 요소의 좌표 기준을 바꿀 수 있습니다.
