@@ -125,9 +125,11 @@ area is disabled or its `accept` returns `false`. To let a column pass over card
 lists, give the lists a different group name instead of rejecting columns in
 `accept`.
 
-Once an inner area accepts the item, the `put` and `accept` of the areas around
-it are not checked. If an outer `put` or `accept` blocked moves in nested areas
-in 0.1.9, put that rule on the nested areas. A disabled outer area still blocks the move.
+Once an inner area accepts the item, an area around it whose group does not take
+the item no longer blocks the move, and its `accept` is not called. If an outer
+group name or `put` blocked moves in nested areas in 0.1.9, put that rule on the
+nested areas. An outer area whose group takes the item can still refuse it with
+`accept`, and a disabled outer area still blocks the move.
 
 While the pointer is over a rejected destination or a non-sortable sibling in
 the same host, the target and drag preview expose
