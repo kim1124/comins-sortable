@@ -87,3 +87,21 @@ feedback. Vanilla rollback preserves owner-deleted items as deleted, including
 the dragged source, and does not reclaim snapshot items (including the dragged source) moved
 outside the affected areas. Feedback restores the source only while it remains
 in its original parent or the current placeholder destination. Owner-added items are preserved.
+
+## Clicks after a drag (after 0.1.9)
+
+A browser can send a `click` when the pointer is released after a drag. Versions
+after 0.1.9 stop that click before it reaches items, so a drag does not open a
+link item or run an item click handler. This also applies when the item is
+dropped in its original position or the drag was cancelled with Escape.
+
+Presses that do not start a drag, the next click, keyboard clicks and
+`element.click()` are unaffected. The click is stopped at the area element, so
+capture listeners above it can still receive it. React runs `onClickCapture` from
+its root, so those handlers still run even when they are on an item. Use `onClick`
+for item actions.
+
+If your application sets a flag in `onDragStart` to ignore that click and resets
+it only in the click handler, remove the flag or reset it on the next
+`pointerdown`. The click no longer arrives, so the next ordinary click would be
+ignored instead.

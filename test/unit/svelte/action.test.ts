@@ -615,3 +615,199 @@ test('Svelte action compares and forwards renderer functions without registratio
   assert.equal(harness.registrationCount('todo'), 1);
   action.destroy();
 });
+
+test('an inline option update survives an item that its previous list still holds', () => {
+  const platform = fakePlatform();
+  const errors: unknown[] = [];
+  const scope = createSvelteSortableScope<Task>(
+    { onError: (error) => errors.push(error) },
+    (scopeOptions) => createSortableScopeInternal(scopeOptions, platform),
+  );
+  const item = () => fakeElement('DIV', { ownerDocument: platform.document, selectors: [':scope > *'] });
+  const areas = { todo: fakeElement('DIV', { ownerDocument: platform.document }), done: fakeElement('DIV', { ownerDocument: platform.document }) };
+  const items: Record<'todo' | 'done', readonly Task[]> = { todo: [{ id: 'a' }], done: [{ id: 'b' }, { id: 'c' }] };
+  const areaOptions = (areaId: 'todo' | 'done') => options({
+    scope, areaId, items: items[areaId], group: { name: 'tasks' }, accept: () => true,
+  });
+  for (const areaId of ['todo', 'done'] as const) items[areaId].forEach(() => areas[areaId].appendChild(item()));
+  const actions = {
+    todo: sortable(areas.todo as unknown as HTMLElement, areaOptions('todo')),
+    done: sortable(areas.done as unknown as HTMLElement, areaOptions('done')),
+  };
+
+  // Svelte patches a list and updates its action before it reaches the next list.
+  items.todo = [{ id: 'a' }, { id: 'b' }];
+  items.done = [{ id: 'c' }];
+  areas.todo.appendChild(item());
+  actions.todo.update(areaOptions('todo'));
+  areas.done.fixtureChildren[0]!.remove();
+  actions.done.update(areaOptions('done'));
+
+  const source = areas.todo.fixtureChildren[0]!;
+  const start = pointer({ clientX: 0, clientY: 0, target: source });
+  platform.setHits([source, areas.todo]);
+  areas.todo.dispatch('pointerdown', start);
+  platform.dispatchDocument('pointermove', { ...start, clientX: 10 });
+  platform.flushFrame();
+  assert.equal(source.hasAttribute('data-comins-sortable-dragging'), true);
+  assert.deepEqual(errors, []);
+  scope.destroy();
+});
+
+test('changing only the item selector reaches Core so the newly selected item can be dragged', () => {
+  const platform = fakePlatform();
+  const errors: unknown[] = [];
+  const scope = createSvelteSortableScope<Task>(
+    { onError: (error) => errors.push(error) },
+    (scopeOptions) => createSortableScopeInternal(scopeOptions, platform),
+  );
+  const area = fakeElement('DIV', { ownerDocument: platform.document });
+  const [first, second] = ['.first', '.second'].map((selector) => (
+    fakeElement('DIV', { ownerDocument: platform.document, selectors: [selector] })
+  )) as [ReturnType<typeof fakeElement>, ReturnType<typeof fakeElement>];
+  area.appendChild(first);
+  area.appendChild(second);
+  const current = options({ scope, items: [{ id: 'a' }], item: '.first' });
+  const action = sortable(area as unknown as HTMLElement, current);
+  action.update({ ...current, item: '.second' });
+
+  const press = (target: typeof first) => {
+    const start = pointer({ clientX: 0, clientY: 0, target });
+    platform.setHits([target, area]);
+    area.dispatch('pointerdown', start);
+    platform.dispatchDocument('pointermove', { ...start, clientX: 10 });
+    platform.flushFrame();
+    const dragging = target.hasAttribute('data-comins-sortable-dragging');
+    platform.dispatchDocument('pointerup', { ...start, clientX: 10 });
+    return dragging;
+  };
+  assert.equal(press(first), false);
+  assert.equal(press(second), true);
+  assert.deepEqual(errors, []);
+  scope.destroy();
+});
+
+test('a failed option update leaves Core with the previous options', () => {
+  const platform = fakePlatform();
+  const scope = createSvelteSortableScope<Task>({}, (scopeOptions) => createSortableScopeInternal(scopeOptions, platform));
+  const area = sortableArea(platform, 0, ['a', 'b']);
+  const current = options({ scope });
+  const action = sortable(area as unknown as HTMLElement, current);
+
+  // The removed item is still in the DOM, for example during an outro transition.
+  assert.throws(() => action.update({ ...current, items: [{ id: 'a' }], disabled: true }), { code: 'INVALID_ELEMENT' });
+  area.fixtureChildren[1]!.remove();
+  action.update({ ...current, items: [{ id: 'a' }] });
+
+  const source = area.fixtureChildren[0]!;
+  const start = pointer({ clientX: 0, clientY: 0, target: source });
+  platform.setHits([source, area]);
+  area.dispatch('pointerdown', start);
+  platform.dispatchDocument('pointermove', { ...start, clientX: 10 });
+  platform.flushFrame();
+  assert.equal(source.hasAttribute('data-comins-sortable-dragging'), true);
+  scope.destroy();
+});
+
+test('an item selector can change in the update that moves an item between areas', () => {
+  const platform = fakePlatform();
+  const scope = createSvelteSortableScope<Task>({}, (scopeOptions) => createSortableScopeInternal(scopeOptions, platform));
+  const item = () => fakeElement('DIV', { ownerDocument: platform.document, selectors: ['.old', '.new'] });
+  const mount = (areaId: string, items: readonly Task[]) => {
+    const element = fakeElement('DIV', { ownerDocument: platform.document });
+    items.forEach(() => element.appendChild(item()));
+    const next = (nextItems: readonly Task[], selector: string) => options({ scope, areaId, items: nextItems, item: selector });
+    const action = sortable(element as unknown as HTMLElement, next(items, '.old'));
+    return { element, update: (nextItems: readonly Task[], selector: string) => action.update(next(nextItems, selector)) };
+  };
+  const todoArea = mount('todo', [{ id: 'a' }]);
+  const doneArea = mount('done', [{ id: 'b' }, { id: 'c' }]);
+  // The first list already holds b while the second one has not been patched yet.
+  todoArea.element.appendChild(item());
+  todoArea.update([{ id: 'a' }, { id: 'b' }], '.new');
+  doneArea.element.fixtureChildren[0]!.remove();
+  doneArea.update([{ id: 'c' }], '.new');
+  scope.destroy();
+});
+
+test('an unchanged item selector does not update Core', () => {
+  const harness = svelteActionHarness<Task>();
+  const action = harness.action();
+  action.update({ ...harness.options(), item: ':scope > *' });
+  assert.equal(harness.updateCount('todo'), 0);
+  action.update({ ...harness.options(), item: '.card' });
+  assert.equal(harness.updateCount('todo'), 1);
+  assert.equal(harness.area('todo')?.item, '.card');
+  action.update({ ...harness.options(), item: '.card' });
+  assert.equal(harness.updateCount('todo'), 1);
+  action.destroy();
+});
+
+/** Two areas in one group whose options, including the item key, are recreated on every update. */
+function keyedAreas(platform: ReturnType<typeof fakePlatform>, group: () => string | { name: string } = () => ({ name: 'tasks' })) {
+  type Keyed = Task & { code: string };
+  const scope = createSvelteSortableScope<Keyed>({}, (scopeOptions) => createSortableScopeInternal(scopeOptions, platform));
+  const item = () => fakeElement('DIV', { ownerDocument: platform.document, selectors: [':scope > *'] });
+  const mount = (areaId: string, items: readonly Keyed[]) => {
+    const element = fakeElement('DIV', { ownerDocument: platform.document });
+    items.forEach(() => element.appendChild(item()));
+    const next = (nextItems: readonly Keyed[], itemKey: 'id' | 'code' | ((value: Keyed) => string)) => ({
+      scope, areaId, items: nextItems, itemKey, group: group(), onItemsChange: () => undefined,
+    });
+    const action = sortable<Keyed>(element as unknown as HTMLElement, next(items, (value) => value.id));
+    return { element, item, update: (nextItems: readonly Keyed[], itemKey: Parameters<typeof next>[1]) => action.update(next(nextItems, itemKey)) };
+  };
+  return { scope, mount };
+}
+
+for (const inline of [true, false]) test(`changing the item key to a field with duplicates fails on every such update (inline group=${inline})`, () => {
+  const { scope, mount } = keyedAreas(fakePlatform(), inline ? undefined : () => 'tasks');
+  const items = [{ id: 'a', code: 'x' }, { id: 'b', code: 'x' }];
+  const area = mount('todo', items);
+  assert.throws(() => area.update(items, 'code'), { code: 'DUPLICATE_ITEM_ID' });
+  assert.throws(() => area.update(items, (value) => value.code), { code: 'DUPLICATE_ITEM_ID' });
+  area.update(items, 'id');
+  scope.destroy();
+});
+
+test('a refused item key is refused again for new item objects', () => {
+  const { scope, mount } = keyedAreas(fakePlatform());
+  const items = [{ id: 'a', code: 'x' }];
+  const todo = mount('todo', items);
+  mount('done', [{ id: 'x', code: 'y' }]);
+  assert.throws(() => todo.update(items, (value) => value.code), { code: 'DUPLICATE_ITEM_ID' });
+  assert.throws(() => todo.update([{ ...items[0]! }], (value) => value.code), { code: 'DUPLICATE_ITEM_ID' });
+  todo.update(items, (value) => value.id);
+  scope.destroy();
+});
+
+test('an inline item key that yields the same IDs is not an identity change', () => {
+  const { scope, mount } = keyedAreas(fakePlatform());
+  const [a, b, c] = ['a', 'b', 'c'].map((id) => ({ id, code: id })) as [Task & { code: string }, Task & { code: string }, Task & { code: string }];
+  const todo = mount('todo', [a]);
+  const done = mount('done', [b, c]);
+  // The first list already holds b while the second one has not been patched yet.
+  todo.element.appendChild(todo.item());
+  todo.update([a, b], (value) => value.id);
+  done.element.fixtureChildren[0]!.remove();
+  done.update([c], (value) => value.id);
+  scope.destroy();
+});
+
+test('an inline item key is only asked about the items it was created with', () => {
+  const { scope, mount } = keyedAreas(fakePlatform());
+  const [a, b, c] = ['a', 'b', 'c'].map((id) => ({ id, code: id })) as [Task & { code: string }, Task & { code: string }, Task & { code: string }];
+  const keyFor = (items: readonly Task[]) => {
+    const ids = new Map(items.map((value) => [value, value.id]));
+    return (value: Task) => ids.get(value) as string;
+  };
+  const todo = mount('todo', [a]);
+  const done = mount('done', [b, c]);
+  todo.update([a], keyFor([a]));
+  done.update([b, c], keyFor([b, c]));
+  todo.element.appendChild(todo.item());
+  todo.update([a, b], keyFor([a, b]));
+  done.element.fixtureChildren[0]!.remove();
+  done.update([c], keyFor([c]));
+  scope.destroy();
+});

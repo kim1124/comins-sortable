@@ -13,7 +13,9 @@ import type {
   SortableDragOverlayOptions,
 } from '../core/model.js';
 import type { FrameworkAreaBinding } from '../framework/bindings.js';
-import { createPositionalItemIdReader, resolveItemId } from '../framework/item-key.js';
+import {
+  createPositionalItemIdReader, itemKeyChanged, rememberItemKey, resolveItemId, type ItemKeyUse,
+} from '../framework/item-key.js';
 import {
   controllerForScope,
   createSortableScope,
@@ -63,6 +65,9 @@ interface ActionState<T> {
   scope: SvelteSortableScope<T> | null;
   ownsScope: boolean;
   createScope: (() => SvelteSortableScope<T>) | null;
+  readItemId: ((element: Element) => SortableId) | null;
+  appliedKey: ItemKeyUse<T>;
+  keyRefused: boolean;
   unregister: (() => void) | null;
   registeredOptions: SortableAreaOptions | null;
 }
@@ -100,6 +105,9 @@ export function createSvelteSortableAction<T>(
     scope: initialScope,
     ownsScope: ownsInitialScope,
     createScope,
+    readItemId: null,
+    appliedKey: rememberItemKey(initialOptions),
+    keyRefused: false,
     unregister: null,
     registeredOptions: null,
   };
@@ -151,9 +159,15 @@ function updateAction<T>(state: ActionState<T>, nextOptions: SvelteSortableOptio
     transition(state, nextOptions, scopeChanged);
     return;
   }
+  const currentReader = state.readItemId;
+  // Core validates IDs only when the reader changes, so replace it with the key.
+  // New item objects cannot be compared, so a refused key is checked until one is accepted.
+  const keyChanged = itemKeyChanged(state.appliedKey, nextOptions)
+    || (state.keyRefused && state.appliedKey.itemKey !== nextOptions.itemKey);
+  if (keyChanged) state.readItemId = null;
   const nextAreaOptions = areaOptionsFor(state, nextOptions);
   const areaOptionsChanged = state.registeredOptions !== null
-    && !sameOptions(state.registeredOptions, nextAreaOptions);
+    && (state.readItemId !== currentReader || !sameOptions(state.registeredOptions, nextAreaOptions));
   const itemsChanged = currentOptions.items !== nextOptions.items;
   state.options = nextOptions;
   if (areaOptionsChanged) {
@@ -162,11 +176,15 @@ function updateAction<T>(state: ActionState<T>, nextOptions: SvelteSortableOptio
       state.registeredOptions = nextAreaOptions;
     } catch (error) {
       state.options = currentOptions;
+      state.readItemId = currentReader;
+      if (keyChanged) state.keyRefused = true;
       throw error;
     }
   } else if (itemsChanged && nextAreaOptions.animation !== false && nextAreaOptions.animation !== undefined) {
     controllerForScope(requireScope(state.scope)).refreshArea?.(currentOptions.areaId);
   }
+  state.appliedKey = rememberItemKey(nextOptions);
+  state.keyRefused = false;
 }
 
 function transition<T>(
@@ -199,6 +217,8 @@ function transition<T>(
     }
     if (previousOwnsScope && previousScope !== candidateScope) previousScope.destroy();
     state.options = nextOptions;
+    state.appliedKey = rememberItemKey(nextOptions);
+    state.keyRefused = false;
     state.scope = candidateScope;
     state.ownsScope = ownsCandidateScope;
     state.unregister = candidateRegistration.unregister;
@@ -268,7 +288,8 @@ function areaOptionsFor<T>(
   state: ActionState<T>,
   options: SvelteSortableOptions<T>,
 ): SortableAreaOptions {
-  return toAreaOptions(options, itemIdForElement(() => requireNode(state), () => bindingOptions(state)));
+  state.readItemId ??= itemIdForElement(() => requireNode(state), () => bindingOptions(state));
+  return toAreaOptions(options, state.readItemId);
 }
 
 function requireNode<T>(state: ActionState<T>): HTMLElement {
@@ -287,6 +308,8 @@ function clearState<T>(state: ActionState<T>): void {
   state.pendingOptions = null;
   state.scope = null;
   state.createScope = null;
+  state.readItemId = null;
+  state.appliedKey = { items: [], itemKey: () => '' };
   state.unregister = null;
   state.registeredOptions = null;
   state.ownsScope = false;
@@ -379,6 +402,7 @@ function toAreaOptions<T>(
 function sameOptions(left: SortableAreaOptions, right: SortableAreaOptions): boolean {
   return left.areaId === right.areaId
     && left.group === right.group
+    && left.item === right.item
     && left.direction === right.direction
     && left.disabled === right.disabled
     && left.handle === right.handle

@@ -13,7 +13,7 @@ import type {
   SortableDragOverlayOptions,
 } from '../core/model.js';
 import type { FrameworkAreaBinding } from '../framework/bindings.js';
-import { createPositionalItemIdReader, resolveItemId } from '../framework/item-key.js';
+import { createPositionalItemIdReader, itemKeyChanged, resolveItemId } from '../framework/item-key.js';
 import type { ReactSortableController } from './context.js';
 
 export interface ReactAreaLifecycleProps<T> {
@@ -43,6 +43,8 @@ export interface ReactAreaLifecycleProps<T> {
 }
 
 export interface ReactAreaLifecycle<T> {
+  /** Publish committed props to readers without updating the Core registration. */
+  sync(props: ReactAreaLifecycleProps<T>): void;
   update(props: ReactAreaLifecycleProps<T>): void;
   setElement(element: HTMLElement | null): void;
   dispose(): void;
@@ -54,12 +56,21 @@ export function createReactAreaLifecycle<T>(options: {
   props: ReactAreaLifecycleProps<T>;
 }): ReactAreaLifecycle<T> {
   let props = options.props;
+  // `props` may already be synced; compare changes with the last applied props.
+  let appliedProps = options.props;
   let element: HTMLElement | null = null;
   let controller = options.controller ?? null;
   let ownsController = false;
   let unregister: (() => void) | null = null;
   let registeredOptions: SortableAreaOptions | null = null;
-  const readItemId = itemIdForElement(() => element, () => props);
+  // After a refused update the registration still has the previous key, but the new items.
+  let refused: { itemKey: ItemKey<T>; applied: ItemKey<T> } | null = null;
+  let keyRefused = false;
+  const readableProps = (): ReactAreaLifecycleProps<T> => (
+    refused?.itemKey === props.itemKey ? { ...props, itemKey: refused.applied } : props
+  );
+  const createReader = () => itemIdForElement(() => element, readableProps);
+  let readItemId = createReader();
 
   const ensureController = (): ReactSortableController<T> => {
     if (controller !== null) {
@@ -83,26 +94,50 @@ export function createReactAreaLifecycle<T>(options: {
     if (element === null || unregister !== null) {
       return;
     }
-    const binding = createBinding(() => props, () => element);
+    const binding = createBinding(readableProps, () => element);
     const nextOptions = areaOptions(props, readItemId);
     unregister = ensureController().registerArea(element, binding, nextOptions);
     registeredOptions = nextOptions;
   };
 
   return {
-    update(nextProps) {
-      const areaChanged = props.areaId !== nextProps.areaId;
-      const itemsChanged = props.items !== nextProps.items;
+    sync(nextProps) {
+      refused = null;
       props = nextProps;
+    },
+    update(nextProps) {
+      const areaChanged = appliedProps.areaId !== nextProps.areaId;
+      const itemsChanged = appliedProps.items !== nextProps.items;
+      // New item objects cannot be compared, so a refused key is checked until one is accepted.
+      const keyChanged = itemKeyChanged(appliedProps, nextProps)
+        || (keyRefused && appliedProps.itemKey !== nextProps.itemKey);
+      const previousProps = appliedProps;
+      refused = null;
+      props = nextProps;
+      appliedProps = nextProps;
       if (areaChanged) {
         disposeRegistration();
         register();
+        keyRefused = false;
         return;
       }
+      const previousReader = readItemId;
+      // Core validates IDs only when the reader changes, so replace it with the key.
+      if (keyChanged) readItemId = createReader();
       const nextOptions = areaOptions(props, readItemId);
       if (unregister !== null && registeredOptions !== null) {
-        if (!sameOptions(registeredOptions, nextOptions)) {
-          ensureController().updateArea(props.areaId, nextOptions);
+        if (keyChanged || !sameOptions(registeredOptions, nextOptions)) {
+          try {
+            ensureController().updateArea(props.areaId, nextOptions);
+          } catch (error) {
+            readItemId = previousReader;
+            if (keyChanged) {
+              refused = { itemKey: nextProps.itemKey, applied: previousProps.itemKey };
+              keyRefused = true;
+            }
+            appliedProps = previousProps;
+            throw error;
+          }
           registeredOptions = nextOptions;
         } else if (itemsChanged && nextOptions.animation !== false && nextOptions.animation !== undefined) {
           const currentController = ensureController();
@@ -110,6 +145,7 @@ export function createReactAreaLifecycle<T>(options: {
         }
       }
       register();
+      keyRefused = false;
     },
     setElement(nextElement) {
       if (element === nextElement) {

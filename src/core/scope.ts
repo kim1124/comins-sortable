@@ -11,7 +11,7 @@ import { SortableError } from './errors.js';
 import { disposeOnce, runCleanups } from './dispose-once.js';
 import { createFeedback } from './feedback.js';
 import { itemBoundary } from './item-boundary.js';
-import { itemIdReaderForPass } from './item-id-reader.js';
+import { isBatchedItemIdReader, itemIdReaderForPass } from './item-id-reader.js';
 import {
   GeometryCache,
   resolveDirection,
@@ -113,11 +113,20 @@ interface ScopeArea {
   dispose(): void;
   pointerDown: EventListener;
   contextMenu: EventListener;
+  press: EventListener;
+  pressEnd: EventListener;
+  keyPress: EventListener;
+  click: EventListener;
   hadAreaAttribute: boolean;
   areaAttribute: string | null;
   animator: SortableLayoutAnimator;
   disposed: boolean;
 }
+
+/** How long after a drop the browser may still deliver the click of the same gesture. */
+const DRAG_CLICK_WINDOW = 100;
+// How far, in CSS pixels, the pointer can pass an end of a list and still drop there.
+const LIST_END_DISTANCE = 32;
 
 type RejectionReason = 'disabled' | 'not-accepted' | 'nested-cycle';
 
@@ -383,6 +392,56 @@ export function createSortableScopeInternal(
     report,
   };
 
+  // The browser can end a drag with a click on the dragged item. A number is the time of
+  // the release that this click follows. `held` means that the drag ended first, for
+  // example with Escape; without a release in an area no click of the drag can reach one.
+  let dragClick: 'held' | number | null = null;
+  let dragPointerId: number | null = null;
+  let otherPointerId: number | null = null;
+  let releasedPointerId: number | null = null;
+
+  const forgetDragClick = (event: PointerEvent): void => {
+    if (event.pointerId !== dragPointerId) otherPointerId = event.pointerId;
+    else if (attempt === null) otherPointerId = null;
+    // `active` outlives the drop until the change is verified, so ask the sensor instead.
+    if (attempt !== null) return;
+    // After Escape the pointer of the drag can still be down while another one is pressed.
+    if (dragClick !== 'held' || event.pointerId === dragPointerId) dragClick = null;
+  };
+
+  const forgetDragClickOnKey = (event: KeyboardEvent): void => {
+    // Enter clicks when it goes down. Space clicks when it goes up, and it can go down
+    // before the drag ends.
+    const clicks = event.key === (event.type === 'keyup' ? ' ' : 'Enter');
+    if (attempt === null && dragClick !== 'held' && clicks) {
+      dragClick = null;
+    }
+  };
+
+  const releaseHeldDragClick = (event: PointerEvent): void => {
+    // This runs before the sensor sees the release, which can still cancel the drag.
+    if (attempt !== null) releasedPointerId = event.pointerId;
+    else if (dragClick === 'held' && event.pointerId === dragPointerId) {
+      dragClick = platform.window.performance.now();
+    }
+  };
+
+  const suppressDragClick = (event: MouseEvent): void => {
+    // Scripted clicks are untrusted. A click count of 0 does not identify a keyboard
+    // click, because the platform can reset the count when the mouse moved.
+    if (dragClick === null || event.isTrusted === false) return;
+    // The click of the drag comes after its release. Until then other clicks just run.
+    if (attempt !== null || dragClick === 'held') return;
+    // Browsers do not reliably give a click the pointer ID of its press, so only a
+    // pointer that was really pressed next to the one of the drag identifies another click.
+    if (otherPointerId !== null && (event as Partial<PointerEvent>).pointerId === otherPointerId) return;
+    const endedAt = dragClick;
+    dragClick = null;
+    if (event.timeStamp - endedAt > DRAG_CLICK_WINDOW) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+
   const finish = (
     reason: AfterDragReason,
     change?: SortableChange,
@@ -513,6 +572,7 @@ export function createSortableScopeInternal(
     if (dragging === null) {
       return;
     }
+    dragging.feedback?.rememberFocus();
     const destination = dragging.context.destination;
     if (destination === null) {
       finish(dragging.lastRejection ?? 'outside');
@@ -622,7 +682,15 @@ export function createSortableScopeInternal(
     }
     refreshScrolledGeometry();
     dragging.feedback?.move(pointer);
-    let hits = platform.elementsFromPoint(pointer.clientX, pointer.clientY);
+    // A descendant can opt back into pointer events and stay under the pointer.
+    // The moved item is never its own destination; a copy source stays in its list.
+    const hitTest = (): readonly Element[] => {
+      const found = platform.elementsFromPoint(pointer.clientX, pointer.clientY);
+      return dragging.transferMode === 'copy'
+        ? found
+        : found.filter((element) => !dragging.sourceElement.contains(element));
+    };
+    let hits = hitTest();
     const targets = allTargets();
     geometry.refreshDirty(targets);
     const scrolled = autoScroller.step({
@@ -646,7 +714,7 @@ export function createSortableScopeInternal(
       geometry.refreshDirty(affected);
       // Consume our own scroll before its asynchronous native notification.
       rememberScrollPositions();
-      hits = platform.elementsFromPoint(pointer.clientX, pointer.clientY);
+      hits = hitTest();
       autoScrollFrame = platform.requestFrame(() => {
         autoScrollFrame = null;
         const current = active;
@@ -681,6 +749,7 @@ export function createSortableScopeInternal(
       areas,
       registry,
       rectFor,
+      platform.window,
     );
     if (active !== dragging) return;
     if (dragging.rejectionTarget !== null) {
@@ -711,7 +780,9 @@ export function createSortableScopeInternal(
     });
     if (active !== dragging) return;
 
-    options.onDrag?.(dragging.context);
+    if (options.onDrag !== undefined) {
+      dragging.feedback?.runCallback(() => options.onDrag?.(dragging.context));
+    }
     if (active !== dragging) return;
     if (!locationsEqual(previousDestination, dragging.context.destination)) {
       if (dragging.overArea !== null) {
@@ -748,11 +819,12 @@ export function createSortableScopeInternal(
         // Moving the spacer can resize a transformed ancestor and shift its
         // percentage transform origin. Re-anchor within this same frame.
         dragging.feedback?.move(pointer);
-        options.onInsertDragArea?.({
+        const insertContext = {
           ...dragging.context,
           previousDestination,
           destination: located.destination.location,
-        });
+        };
+        dragging.feedback?.runCallback(() => options.onInsertDragArea?.(insertContext));
       } else if (dragging.transferMode === 'copy') {
         dragging.feedback?.clear();
       }
@@ -864,11 +936,15 @@ export function createSortableScopeInternal(
       geometry.clear();
       for (const candidate of areas.values()) candidate.animator.cancel(true);
       geometry.refreshAtActivation(allTargets());
-      const sourceDirection = resolveDirection(area.options.direction,
-        area.options.direction === 'auto' && elements.length - sourceElements.length < 2
-          ? elements.slice(0, 2).map((element, index) => ({ id: ids[index]!, rect: rectFor(element) }))
-          : [],
-      );
+      const directionItems: ItemGeometry[] = [];
+      if (area.options.direction === 'auto') {
+        for (const [index, element] of elements.entries()) {
+          const rect = rectFor(element);
+          if (isRendered(rect)) directionItems.push({ id: ids[index]!, rect });
+          if (directionItems.length === 2) break;
+        }
+      }
+      const sourceDirection = resolveDirection(area.options.direction, directionItems);
       const sourceRect = rectFor(sourceElement);
       const gridOffset = {
         x: sourceRect.left + sourceRect.width / 2 - activeSession.origin.clientX,
@@ -915,12 +991,15 @@ export function createSortableScopeInternal(
       };
       area.element.setAttribute('data-comins-sortable-over', '');
       session.activate(activeSession);
+      dragClick = 'held';
+      dragPointerId = activeSession.pointerId;
+      if (otherPointerId === dragPointerId) otherPointerId = null;
       observeScroll();
       const activating = active;
       try {
         feedback.render();
         if (active !== activating) return false;
-        options.onDragStart?.(context);
+        feedback.runCallback(() => options.onDragStart?.(context));
         if (active !== activating) return false;
       } catch (error) {
         afterSensor(() => finish('error', undefined, error));
@@ -1000,11 +1079,23 @@ export function createSortableScopeInternal(
       ),
       onMove: (pointer, releasing) => move(pointer, !releasing),
       onCancel: (reason) => finish(reason),
-      onRelease: release,
+      onRelease: (pointer) => {
+        try {
+          release(pointer);
+        } finally {
+          // Measured after the change callbacks, which can take longer than the window.
+          if (dragClick !== null) dragClick = platform.window.performance.now();
+        }
+      },
       onEnd: () => {
         if (attempt?.sensor === sensor) {
           attempt = null;
         }
+        // A callback can cancel the drag while the pointer goes up; its click still follows.
+        if (dragClick === 'held' && releasedPointerId === dragPointerId) {
+          dragClick = platform.window.performance.now();
+        }
+        releasedPointerId = null;
         if (session.state.status === 'pending') {
           session.abandon();
         }
@@ -1047,6 +1138,10 @@ export function createSortableScopeInternal(
       dispose: () => {},
       pointerDown: (() => {}) as EventListener,
       contextMenu: (() => {}) as EventListener,
+      press: forgetDragClick as EventListener,
+      pressEnd: releaseHeldDragClick as EventListener,
+      keyPress: forgetDragClickOnKey as EventListener,
+      click: suppressDragClick as EventListener,
       hadAreaAttribute,
       areaAttribute,
       animator: createLayoutAnimator(
@@ -1074,6 +1169,12 @@ export function createSortableScopeInternal(
         event.preventDefault();
       }
     }) as EventListener;
+    // Capture, so that an item's own handlers neither hide a new press nor see the click first.
+    element.addEventListener('pointerdown', area.press, true);
+    element.addEventListener('pointerup', area.pressEnd, true);
+    element.addEventListener('keydown', area.keyPress, true);
+    element.addEventListener('keyup', area.keyPress, true);
+    element.addEventListener('click', area.click, true);
     element.addEventListener('pointerdown', area.pointerDown);
     element.addEventListener('contextmenu', area.contextMenu);
     areas.set(normalized.areaId, area);
@@ -1095,6 +1196,11 @@ export function createSortableScopeInternal(
         },
         () => element.removeEventListener('pointerdown', area.pointerDown),
         () => element.removeEventListener('contextmenu', area.contextMenu),
+        () => element.removeEventListener('pointerdown', area.press, true),
+        () => element.removeEventListener('pointerup', area.pressEnd, true),
+        () => element.removeEventListener('keydown', area.keyPress, true),
+        () => element.removeEventListener('keyup', area.keyPress, true),
+        () => element.removeEventListener('click', area.click, true),
         () => area.animator.destroy(),
         () => disposeSelection(area),
         () => area.disposeRegistry(),
@@ -1128,11 +1234,22 @@ export function createSortableScopeInternal(
       const next = normalizeAreaOptions(nextRaw, defaultGroup);
       validateSelectors(area.element, next);
       const nextRegistered = registeredArea(area.element, next);
+      const validation = area.options.group !== next.group || area.options.getItemId !== next.getItemId
+        ? 'all'
+        // Frameworks update areas one after another, so a sibling can still hold a moved item.
+        : area.options.item === next.item ? 'none' : isBatchedItemIdReader(next.getItemId) ? 'area' : 'all';
+      if (validation === 'none') {
+        // The selection is synced below. Fail before any option is applied if it cannot be read.
+        const readItemId = itemIdReaderForPass(next);
+        for (const element of directItems(area)) {
+          if ((readItemId(element) ?? null) === null) throw new SortableError('MISSING_ITEM_ID');
+        }
+      }
       area.disposeRegistry();
       try {
-        area.disposeRegistry = registry.register(nextRegistered);
+        area.disposeRegistry = registry.register(nextRegistered, validation);
       } catch (error) {
-        area.disposeRegistry = registry.register(area.registered);
+        area.disposeRegistry = registry.register(area.registered, 'none');
         throw error;
       }
       if (area.options.selectedClass !== next.selectedClass || area.options.item !== next.item) {
@@ -1242,7 +1359,12 @@ export function createSortableScopeInternal(
     const additive = event.ctrlKey || event.metaKey;
     if (event.shiftKey) {
       clearSelections(area.options.areaId);
-      const anchorId = selectionAnchors.get(area.options.areaId) ?? itemId;
+      // The anchor item can leave the list through a transfer or an owner update.
+      const previousAnchor = selectionAnchors.get(area.options.areaId);
+      const anchorId = previousAnchor !== undefined && ids.includes(previousAnchor)
+        ? previousAnchor
+        : itemId;
+      selectionAnchors.set(area.options.areaId, anchorId);
       const anchorIndex = ids.indexOf(anchorId);
       const itemIndex = ids.indexOf(itemId);
       selected.clear();
@@ -1275,7 +1397,8 @@ export function createSortableScopeInternal(
     const sourceSelection = selections.get(change.source.areaId);
     if (sourceSelection === undefined) return;
     for (const itemId of moved) sourceSelection.delete(itemId);
-    if (change.operation !== 'swap') {
+    // Only a multi-drag area can show and later clear a selection.
+    if (change.operation !== 'swap' && areas.get(change.destination.areaId)?.options.multiDrag === true) {
       let destinationSelection = selections.get(change.destination.areaId);
       if (destinationSelection === undefined) {
         destinationSelection = new Set();
@@ -1539,6 +1662,7 @@ function locateDestination(
   areas: ReadonlyMap<string, ScopeArea>,
   registry: AreaRegistry,
   rectFor: (element: Element) => RectSnapshot,
+  window: Window,
 ): {
   destination?: LocatedDestination;
   rejection: RejectionReason | null;
@@ -1547,6 +1671,7 @@ function locateDestination(
   const context = { ...dragging.context, pointer };
   const directAreas = uniqueAreasFromHits(hits, registry, areas);
   const acceptance = new Map<ScopeArea, boolean>();
+  const groupAcceptance = new Map<ScopeArea, boolean>();
   const destinations = new Map<ScopeArea, LocatedDestination>();
   const itemsByArea = new Map<ScopeArea, Element[]>();
   const itemsFor = (area: ScopeArea): Element[] => {
@@ -1557,6 +1682,11 @@ function locateDestination(
     }
     return items;
   };
+  const directionFor = (area: ScopeArea, geometries: readonly ItemGeometry[]) => (
+    area === dragging.sourceArea && geometries.length < 2
+      ? resolveDirection(area.options.direction === 'auto' ? dragging.sourceDirection : area.options.direction, geometries)
+      : resolveDirection(area.options.direction, geometries)
+  );
   const destinationFor = (area: ScopeArea): LocatedDestination => {
     const cached = destinations.get(area);
     if (cached !== undefined) {
@@ -1588,10 +1718,21 @@ function locateDestination(
         rect: rectFor(element),
       } satisfies ItemGeometry,
     }));
-    const geometries = itemGeometry.map((entry) => entry.geometry);
-    const direction = area === dragging.sourceArea && geometries.length < 2
-      ? resolveDirection(area.options.direction === 'auto' ? dragging.sourceDirection : area.options.direction, geometries)
-      : resolveDirection(area.options.direction, geometries);
+    // Unrendered items (display: none) have an empty rect at the origin, which breaks
+    // the ordered geometry. Measure rendered items, then map back to the full list.
+    const renderedIndexes: number[] = [];
+    const geometries: ItemGeometry[] = [];
+    for (const [itemIndex, { geometry }] of itemGeometry.entries()) {
+      if (!isRendered(geometry.rect)) continue;
+      renderedIndexes.push(itemIndex);
+      geometries.push(geometry);
+    }
+    const toRenderedIndex = (itemIndex: number): number => {
+      if (renderedIndexes.length === itemGeometry.length) return itemIndex;
+      const found = renderedIndexes.findIndex((candidate) => candidate >= itemIndex);
+      return found === -1 ? renderedIndexes.length : found;
+    };
+    const direction = directionFor(area, geometries);
     // Grid feedback follows the grabbed card's center, independently of where
     // its handle was pressed. Area hits and swap targets still use the pointer.
     const point = direction === 'grid'
@@ -1624,11 +1765,20 @@ function locateDestination(
       return destination;
     }
     const movement = direction === 'vertical' ? pointer.deltaY : pointer.deltaX;
-    const index = direction === 'grid'
+    const previousIndex = previous?.areaId === area.options.areaId
+      ? toRenderedIndex(previous.index)
+      : undefined;
+    const pointerIndex = (axis: 'vertical' | 'horizontal'): number => insertionIndex({
+      pointer: point,
+      direction: axis,
+      items: geometries,
+      midpointTie: area === dragging.sourceArea && movement < 0 ? 'before' : 'after',
+    });
+    const renderedIndex = direction === 'grid'
       ? gridInsertionIndex({
           pointer: point,
           items: geometries,
-          previousIndex: previous?.areaId === area.options.areaId ? previous.index : 0,
+          previousIndex: previousIndex ?? 0,
         })
       : area.options.swapThreshold !== undefined
         ? thresholdInsertionIndex({
@@ -1638,18 +1788,15 @@ function locateDestination(
             movement,
             swapThreshold: area.options.swapThreshold,
             invertSwap: area.options.invertSwap,
-            previousIndex: dragging.context.destination?.areaId === area.options.areaId
-              ? dragging.context.destination.index
-              : 0,
+            // Below the threshold the position stays; on entry there is none to keep yet.
+            previousIndex: previousIndex ?? pointerIndex(direction),
           })
-        : insertionIndex({
-            pointer: point,
-            direction,
-            items: geometries,
-            midpointTie: area === dragging.sourceArea && movement < 0
-              ? 'before'
-              : 'after',
-          });
+        : pointerIndex(direction);
+    const lastRenderedIndex = renderedIndexes[renderedIndexes.length - 1];
+    const index = previous !== null && renderedIndex === previousIndex
+      ? previous.index
+      : renderedIndexes[renderedIndex]
+        ?? (lastRenderedIndex === undefined ? itemGeometry.length : lastRenderedIndex + 1);
     const destination: LocatedDestination = {
       area,
       location: { areaId: area.options.areaId, index },
@@ -1657,6 +1804,20 @@ function locateDestination(
     };
     destinations.set(area, destination);
     return destination;
+  };
+  /** Whether the area's group takes the item. The area's own accept can still refuse it. */
+  const groupTakes = (area: ScopeArea): boolean => {
+    const cached = groupAcceptance.get(area);
+    if (cached !== undefined) return cached;
+    const taken = area === dragging.sourceArea || (
+      dragging.transferMode !== false
+      && area.options.put(
+        { ...context, destination: destinationFor(area).location },
+        dragging.sourceArea.options.group,
+      )
+    );
+    groupAcceptance.set(area, taken);
+    return taken;
   };
   const acceptsArea = (area: ScopeArea): boolean => {
     const cached = acceptance.get(area);
@@ -1668,34 +1829,122 @@ function locateDestination(
       ...context,
       destination: candidate.location,
     };
-    const sameArea = area === dragging.sourceArea;
-    const accepted = (
-      sameArea
-      || (
-        dragging.transferMode !== false
-        && area.options.put(candidateContext, dragging.sourceArea.options.group)
-      )
-    ) && area.options.accept(candidateContext);
+    const accepted = groupTakes(area) && area.options.accept(candidateContext);
     acceptance.set(area, accepted);
     return accepted;
   };
+  const sourceGroup = dragging.sourceArea.options.group;
+  const acceptedAreas: ScopeArea[] = [];
   for (const area of directAreas) {
-    const nonItem = directNonItemHit(area, hits, itemsFor(area));
-    if (nonItem !== null) {
-      return { rejection: 'not-accepted', rejectionTarget: nonItem };
+    const nestedCycle = createsNestedCycle(dragging, area, areas);
+    // Hits run from the innermost area outward. Once a nested area accepts the item,
+    // an area around it whose group does not take the item is not a destination. One whose
+    // group takes it can still refuse the drop, as can a disabled one.
+    const enclosesAccepted = acceptedAreas.some((inner) => area.element.contains(inner.element));
+    // While a column moves over another column's cards, the card list is content of
+    // that column rather than a competing destination. A list whose group takes the
+    // column is a destination, and its accept can refuse the drop.
+    const isForeignContent = !enclosesAccepted
+      && !nestedCycle
+      && area.options.group !== sourceGroup
+      && directAreas.some((outer) => (
+        outer !== area
+        && outer.options.group === sourceGroup
+        && outer.element.contains(area.element)
+      ))
+      && !groupTakes(area);
+    if (isForeignContent) continue;
+    if (!enclosesAccepted) {
+      const nonItem = directNonItemHit(area, hits, itemsFor(area));
+      if (nonItem !== null) {
+        return { rejection: 'not-accepted', rejectionTarget: nonItem };
+      }
     }
-    if (createsNestedCycle(dragging, area, areas)) {
+    if (nestedCycle) {
       return { rejection: 'nested-cycle', rejectionTarget: area.element };
     }
     if (area.options.disabled) {
       return { rejection: 'disabled', rejectionTarget: area.element };
     }
+    if (enclosesAccepted && !groupTakes(area)) continue;
     if (!acceptsArea(area)) {
       return { rejection: 'not-accepted', rejectionTarget: area.element };
     }
+    acceptedAreas.push(area);
   }
 
-  const directGeometries = directAreas.map((area) => areaGeometry(
+  /**
+   * Moving an item to an end of a list easily carries the pointer a little past that end,
+   * so the list that was the destination until then keeps the item there.
+   */
+  const passedListEnd = (): LocatedDestination | null => {
+    const previous = dragging.context.destination;
+    const area = previous === null ? undefined : areas.get(previous.areaId);
+    if (area === undefined || area.disposed || area.options.disabled) return null;
+    // Within the source area a swap needs a target, and a copy shows no placeholder.
+    if (area === dragging.sourceArea && (area.options.swap || dragging.transferMode === 'copy')) return null;
+    const allElements = itemsFor(area);
+    const elements = allElements.filter((element) => (
+      area !== dragging.sourceArea || !dragging.sourceElements.includes(element)
+    ));
+    const rendered = elements
+      .map((element, index) => ({ index, geometry: { id: '', rect: rectFor(element) } }))
+      .filter(({ geometry }) => isRendered(geometry.rect));
+    const direction = directionFor(area, rendered.map(({ geometry }) => geometry));
+    if (direction === 'grid') return null;
+    const { clientX: x, clientY: y } = pointer;
+    const { left, right, top, bottom } = rectFor(area.element);
+    const [position, start, end, isBeside] = direction === 'vertical'
+      ? [y, top, bottom, x < left || x > right] as const
+      : [x, left, right, y < top || y > bottom] as const;
+    // Hit tests leave out the end edge itself, so a pointer exactly on it is past the end.
+    const isPastStart = position < start;
+    if (isBeside || (!isPastStart && position < end)) return null;
+    if ((isPastStart ? start - position : position - end) > LIST_END_DISTANCE) return null;
+    const first = rendered[0];
+    const last = rendered[rendered.length - 1];
+    // Only a single line of items in document order has its first and last item at the ends.
+    const isInOneLine = rendered.every((item, at) => {
+      if (at === 0) return true;
+      const { rect } = item.geometry;
+      const { rect: before } = rendered[at - 1]!.geometry;
+      return direction === 'vertical'
+        ? rect.top > before.top && rect.left < before.right && before.left < rect.right
+        : rect.left > before.left && rect.top < before.bottom && before.top < rect.bottom;
+    });
+    if (!isInOneLine) return null;
+    const { display, flexDirection, flexWrap, direction: textDirection } = window.getComputedStyle(area.element);
+    const flex = display.includes('flex') ? flexDirection : '';
+    if (flex !== '' && flexWrap !== 'nowrap') return null;
+    // Fewer than two items do not show in which direction the list runs.
+    if (rendered.length < 2) {
+      const runsSideways = flex === ''
+        ? direction === 'horizontal' || (
+          first !== undefined && window.getComputedStyle(elements[first.index]!).display.startsWith('inline')
+        )
+        : flex.startsWith('row');
+      const isReversed = runsSideways
+        ? (textDirection === 'rtl') !== (flex === 'row-reverse')
+        : flex === 'column-reverse';
+      if (isReversed) return null;
+    }
+    if (isScrolledContent(area.element, window) || createsNestedCycle(dragging, area, areas)) return null;
+    // Without a visible item in between, hidden items do not change their order either.
+    const isAlreadyThere = !rendered.some((item) => (
+      isPastStart ? item.index < previous!.index : item.index >= previous!.index
+    ));
+    const index = isAlreadyThere ? previous!.index
+      : isPastStart ? first?.index ?? 0 : last === undefined ? elements.length : last.index + 1;
+    const destination: LocatedDestination = {
+      area,
+      location: { areaId: area.options.areaId, index },
+      before: elements[index] ?? trailingNonSortableSibling(area, allElements),
+    };
+    destinations.set(area, destination);
+    return acceptsArea(area) ? destination : null;
+  };
+
+  const directGeometries = acceptedAreas.map((area) => areaGeometry(
     area,
     rectFor,
     () => acceptsArea(area),
@@ -1718,7 +1967,8 @@ function locateDestination(
     acceptsGroup: () => true,
   });
   if (area === undefined) {
-    return { rejection: null };
+    const passed = directAreas.length === 0 ? passedListEnd() : null;
+    return passed === null ? { rejection: null } : { rejection: null, destination: passed };
   }
   const scopeArea = areas.get(area.areaId);
   if (scopeArea === undefined) {
@@ -1733,6 +1983,26 @@ function locateDestination(
     rejection: null,
     destination: destinationFor(scopeArea),
   };
+}
+
+/** Whether the area or a box around it, except the page, scrolls or clips, so an end can be hidden. */
+function isScrolledContent(element: Element, window: Window): boolean {
+  const { body, documentElement } = element.ownerDocument;
+  for (
+    let ancestor: Element | null = element;
+    ancestor !== null && ancestor !== body && ancestor !== documentElement;
+    ancestor = ancestor.parentElement
+  ) {
+    const overflows = ancestor.scrollHeight > ancestor.clientHeight || ancestor.scrollWidth > ancestor.clientWidth;
+    if (!overflows) continue;
+    const { overflowX, overflowY } = window.getComputedStyle(ancestor);
+    if (overflowX !== 'visible' || overflowY !== 'visible') return true;
+  }
+  return false;
+}
+
+function isRendered(rect: RectSnapshot): boolean {
+  return rect.width > 0 || rect.height > 0;
 }
 
 function directNonItemHit(

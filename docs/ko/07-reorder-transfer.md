@@ -48,10 +48,15 @@ export function TransferExample() {
 transaction은 Root `onChange` 전에 source에서 item을 제거하고 destination에
 삽입합니다. 두 배열은 같은 제어 update 경계에서 함께 렌더해야 합니다.
 
-`emptyInsertThreshold`는 세로·가로 방향 빈 Area의 주축 크기만 0일 때 drop 가능한 주축 영역을 확장합니다. 기본값은 `8`이며, `direction="auto"`인 빈 Area는 세로로 판정합니다. grid 방향, 주축 크기가 0보다 큰 Area, 너비와 높이가 모두 0인 Area에는 적용하지 않습니다.
+`emptyInsertThreshold`는 세로·가로 방향 빈 Area의 주축 크기만 0일 때 drop 가능한 주축 영역을 확장합니다. 기본값은 `8`이며, `direction="auto"`인 빈 Area는 세로로 판정합니다. grid 방향, 주축 크기가 0보다 큰 Area, 너비와 높이가 모두 0인 Area에는 적용하지 않습니다. 빈 Area를 감싼 다른 Area 위에 포인터가 있을 때도 적용하지 않습니다.
 `accept(context)`는 pointer frame마다 destination에 대해 한 번 평가됩니다.
 `false` 반환, `disabled`, 영역 밖 drop 또는 제어 commit 실패는 원본 순서를
 유지합니다.
+
+0.1.9 다음 버전부터 세로·가로 목록의 양 끝에서 32 CSS px 이내로 벗어난 곳에 놓아도 항목을 그 끝에
+놓습니다. 직전까지 그 목록이 목적지였고, 포인터가 목록의 옆이나 다른 Area 위에 있지 않아야 합니다.
+grid Area, 원본 Area 안의 `swap`과 복사, 항목이 거꾸로, 오른쪽에서 왼쪽으로 또는 여러 줄로 놓인 목록,
+목록 자체나 컨테이너가 내용을 스크롤하거나 자르는 목록은 지금처럼 취소합니다. Placeholder는 놓을 수 있는 곳에서만 보입니다.
 
 Playground:
 

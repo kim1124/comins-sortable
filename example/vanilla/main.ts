@@ -1,5 +1,6 @@
 import { createSortable, type Sortable } from '../../src/index.js';
 import { cancelActivePointer } from '../pointer-cancel.js';
+import { mountPatchFixture } from './patch-0.1.10.js';
 import type { AfterDragResult, SortableChange } from '../../src/core.js';
 
 const app = document.querySelector('#app');
@@ -85,7 +86,8 @@ function mount(): void {
     app.append(updateSelection);
   }
 }
-mount();
+if (parameters.has('case')) mountPatchFixture(app, parameters);
+else mount();
 
 window.__sortableFixture = {
   state: () => ({ areas: { todo: ids('todo'), done: ids('done') }, events: [...events], lastOperation, resources: { activeSessions: document.querySelectorAll('[data-comins-sortable-dragging]').length, placeholders: document.querySelectorAll('[data-comins-sortable-placeholder]').length } }),

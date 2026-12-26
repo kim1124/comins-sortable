@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { SortableArea, SortableRoot } from '../../src/react.js';
 import { cancelActivePointer } from '../pointer-cancel.js';
+import { CommitOrderFixture } from './commit-order.js';
 import type { AfterDragResult, FrameworkSortableChange } from '../../src/core.js';
 
 type Item = { id: string };
@@ -42,6 +43,6 @@ function Fixture() {
   });
   return showRoot ? <SortableRoot<Item> onBeforeDragStart={() => { log('before'); }} onDragStart={() => log('start')} onDrag={() => log('drag')} onInsertDragArea={() => log('insert')} onChange={onChange} onAfterDrag={onAfterDrag}><div data-test-scroll=""><section data-area-section="todo"><h2>Todo</h2><div role="list">{showTodo && <SortableArea areaId="todo" group="fixture" items={areas.todo} itemKey="id" autoScroll direction={todoDirection} disabled={todoDisabled} onItemsChange={(items) => { if (commitChanges) setAreas((current) => ({ ...current, todo: [...items] })); }}>{(item) => <div tabIndex={0} role="listitem" data-sortable-id={item.id} aria-label={`Item ${item.id}`} aria-selected="false">{item.id}</div>}</SortableArea>}</div></section><section data-area-section="done"><h2>Done</h2><div role="list">{showDone && <SortableArea areaId="done" parent={nestedParent} group="fixture" items={areas.done} itemKey="id" autoScroll direction={doneDirection} emptyInsertThreshold={doneThreshold} accept={() => !rejectDone} onItemsChange={(items) => { if (commitChanges) setAreas((current) => ({ ...current, done: [...items] })); }}>{(item) => <div tabIndex={0} role="listitem" data-sortable-id={item.id} aria-label={`Item ${item.id}`} aria-selected="false">{item.id}</div>}</SortableArea>}</div></section></div><button type="button" aria-label="Clear done" onClick={() => setAreas((current) => ({ ...current, done: [] }))}>Clear done</button><output data-test-events="">{events.join(',')}</output></SortableRoot> : null;
 }
-const target = document.querySelector('#app'); if (target === null) throw new Error('Missing fixture root'); createRoot(target).render(<StrictMode><Fixture /></StrictMode>);
+const target = document.querySelector('#app'); if (target === null) throw new Error('Missing fixture root'); createRoot(target).render(<StrictMode>{new URLSearchParams(location.search).has('commit-order') ? <CommitOrderFixture /> : <Fixture />}</StrictMode>);
 window.__sortableFixture = { state: () => inspect(), controls };
 Object.defineProperty(window.__sortableFixture, 'controls', { get: () => controls });

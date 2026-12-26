@@ -62,6 +62,9 @@ consumer class 또는 공개 CSS 변수를 재정의할 수 있습니다.
 비교하고, 거부 시 표시가 숨겨지며 대상·드래그 카드에 테두리가 나타나는 장면을
 보여줍니다. 스크롤 경계 피드백은 `auto-scroll` 예제에서 확인합니다.
 
+0.1.9 다음 버전부터 Placeholder는 항목처럼 블록이나 인라인 블록으로 표시됩니다.
+`placeholder.className`에서 `display`를 따로 정하면 그 값을 따릅니다.
+
 Placeholder는 consumer item 데이터를 복사하지 않습니다. drop, cancel, error,
 unmount 또는 destroy의 모든 종료 경로에서 제거됩니다.
 
@@ -81,7 +84,13 @@ Playground:
 
 검증한 2차원 transform, filter와 containment 조건에서도 이동 표시는 포인터의
 viewport 좌표에 맞춥니다. 원본 항목은 소비자가 소유한 부모에 유지하며,
-완료·취소 시 원본 스타일을 복구하고 드래그 표시를 정리합니다.
+완료·취소 시 원본 스타일을 복구하고 드래그 표시를 정리합니다. 이동 드래그는
+`boxSizing`, `display`, `height`, `left`, `margin`, `pointerEvents`, `position`, `top`,
+`transform`, `transition`, `width`, `zIndex`를 복구하며, `onDragStart`, `onDrag`,
+`onInsertDragArea`에서 항목에 쓴 값도 함께 되돌립니다. 0.1.9 다음 버전부터는 `onChange`처럼
+드래그 중 다른 시점에 앱이 쓴 값을 유지합니다. 다만 `pointerEvents: 'none'`처럼 드래그가 쓰는
+값과 같으면 구분할 수 없어 되돌리므로, 이런 값은 `onAfterDrag`에서 씁니다. `opacity`처럼 드래그용으로 추가한 다른 스타일은
+`onAfterDrag`에서 제거합니다.
 
 조상 스크롤과 placeholder 이동은 fixed 요소의 좌표 기준을 바꿀 수 있습니다.
 패키지는 스크롤 후 위치를 보정하며, placeholder 이동으로 축소·회전 목록의 크기와
