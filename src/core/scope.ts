@@ -1886,6 +1886,8 @@ function locateDestination(
     while (next !== null && !line.some((element) => element === next)) next = next.nextSibling;
     const place = line.findIndex((element) => element === next);
     line.splice(place < 0 ? line.length : place, 0, placeholder);
+    // SVG elements have no offsets.
+    if (line.some((element) => !('offsetTop' in element))) return null;
     // Unlike client rectangles, offsets leave out the transforms of a running animation.
     const boxes = (line as HTMLElement[])
       .map(({ offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height }) => (
@@ -1924,6 +1926,8 @@ function locateDestination(
     const rendered = elements
       .map((element, index) => ({ index, geometry: { id: '', rect: rectFor(element) } }))
       .filter(({ geometry }) => isRendered(geometry.rect));
+    // Without another visible item nothing would be passed.
+    if (rendered.length === 0) return null;
     const direction = endsDirection(area, allElements);
     if (direction === null) return null;
     const { clientX: x, clientY: y } = pointer;
@@ -1935,8 +1939,6 @@ function locateDestination(
     const isPastStart = position < start;
     if (isBeside || (!isPastStart && position < end)) return null;
     if ((isPastStart ? start - position : position - end) > LIST_END_DISTANCE) return null;
-    const first = rendered[0];
-    const last = rendered[rendered.length - 1];
     const { display, flexWrap } = window.getComputedStyle(area.element);
     if (display.includes('flex') && flexWrap !== 'nowrap') return null;
     if (isScrolledContent(area.element, window) || createsNestedCycle(dragging, area, areas)) return null;
@@ -1945,7 +1947,7 @@ function locateDestination(
       isPastStart ? item.index < previous!.index : item.index >= previous!.index
     ));
     const index = isAlreadyThere ? previous!.index
-      : isPastStart ? first?.index ?? 0 : last === undefined ? elements.length : last.index + 1;
+      : isPastStart ? rendered[0]!.index : rendered[rendered.length - 1]!.index + 1;
     const destination: LocatedDestination = {
       area,
       location: { areaId: area.options.areaId, index },

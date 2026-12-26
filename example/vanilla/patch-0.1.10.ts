@@ -86,7 +86,7 @@ function mountList(app: Element, query: URLSearchParams): void {
     list.append(card);
   }
   list.style.cssText += query.get('list') ?? '';
-  (list.firstElementChild as HTMLElement).style.cssText += query.get('first') ?? '';
+  if (query.has('first')) (list.firstElementChild as HTMLElement).style.cssText += query.get('first');
   const above = element('div', { class: 'patch-above', style: 'margin-bottom:16px' });
   if (query.has('above')) {
     for (const id of ['x', 'y']) above.append(element('div', { 'data-sortable-id': id }, id));

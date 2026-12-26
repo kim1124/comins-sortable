@@ -466,14 +466,43 @@ for (const [selected, dragged, edge] of [['b', 'c', 'top'], ['c', 'a', 'right']]
     await beginDrag(page, 'list', dragged);
     const box = (await page.locator('[data-comins-sortable-area="list"]').boundingBox())!;
     const line = (await item(page, 'list', 'b').boundingBox())!;
+    expect(await page.evaluate(() => Array.from(document.querySelectorAll('[data-comins-sortable-selected]'), (element) => element.getAttribute('data-sortable-id')).sort()))
+      .toEqual([selected, dragged].sort());
     await page.mouse.move(...(edge === 'top' ? [box.x + 40, box.y - 5] : [box.x + box.width + 5, line.y + 20]) as [number, number]);
     await waitForFrameworkRender(page);
     await page.mouse.up();
     await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
     expect(await domIds(page, 'list')).toEqual(['a', 'b', 'c']);
+    await expect(page.locator('[data-comins-sortable-placeholder], [data-comins-sortable-dragging]')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 }
+
+test('going past the end of a list still cancels the move of all its visible items', async ({ page }) => {
+  const errors = await openVanilla(page, 'case=list&multi&ids=ahb&hidden=h');
+  for (const id of ['b', 'a']) await item(page, 'list', id).click({ modifiers: ['ControlOrMeta'] });
+  await beginDrag(page, 'list', 'a');
+  const box = (await page.locator('[data-comins-sortable-area="list"]').boundingBox())!;
+  await page.mouse.move(box.x + 40, box.y + box.height + 5);
+  await waitForFrameworkRender(page);
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
+  expect(await domIds(page, 'list')).toEqual(['a', 'h', 'b']);
+  expect(errors).toEqual([]);
+});
+
+test('going past the end of two columns with an SVG item still cancels the move', async ({ page }) => {
+  const errors = await openVanilla(page, 'case=list&ids=ab&css=width:80px;height:40px&list=display:grid;grid-template-columns:80px 80px;width:200px');
+  await item(page, 'list', 'a').evaluate((first) => first.insertAdjacentHTML('afterend', '<svg data-sortable-id="s" width="80" height="40"></svg>'));
+  await beginDrag(page, 'list', 'a');
+  const box = (await page.locator('[data-comins-sortable-area="list"]').boundingBox())!;
+  await page.mouse.move(box.x + 40, box.y + box.height + 5);
+  await waitForFrameworkRender(page);
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
+  expect(await domIds(page, 'list')).toEqual(['a', 's', 'b']);
+  expect(errors).toEqual([]);
+});
 
 test('going past another list whose placeholder is on a second line still cancels the move', async ({ page }) => {
   const errors = await openVanilla(page, 'case=list&above&ids=ab&css=display:inline-block;width:80px;height:40px&list=width:200px;margin-top:60px');
