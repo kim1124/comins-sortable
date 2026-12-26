@@ -267,6 +267,8 @@ for (const [name, query, id, edge, offset, beside, order] of [
   for (const steps of [1, 12]) {
     test(`releasing ${name} ends as the placeholder shows (${steps} steps)`, async ({ page }) => {
       const errors = await openVanilla(page, `case=list&${query}`);
+      // Firefox sends no mouse events for points outside the viewport.
+      await page.addStyleTag({ content: 'body { padding-top: 60px }' });
       await beginDrag(page, 'list', id);
       const list = (await page.locator('[data-comins-sortable-area="list"]').boundingBox())!;
       const isVertical = edge === 'top' || edge === 'bottom';
@@ -360,6 +362,8 @@ for (const [name, query, id, edge] of [
     await page.mouse.move(source.x + 20, source.y + source.height / 2);
     await page.mouse.down();
     await page.mouse.move(source.x + 30, source.y + source.height / 2, { steps: 2 });
+    // The frame that starts the drag does not look for a destination yet.
+    await expect(page.locator('[data-comins-sortable-dragging]')).toHaveCount(1);
     const y = source.y + source.height / 2;
     await page.mouse.move(...({
       top: [box.x + 40, box.y - 5], bottom: [box.x + 40, box.y + box.height + 5],
@@ -425,6 +429,8 @@ for (const [name, query, scrollTop, edge] of [
     await page.mouse.move(source.x + 20, source.y + source.height / 2);
     await page.mouse.down();
     await page.mouse.move(source.x + 30, source.y + source.height / 2, { steps: 2 });
+    // The frame that starts the drag does not look for a destination yet.
+    await expect(page.locator('[data-comins-sortable-dragging]')).toHaveCount(1);
     if (edge === 'top') await page.mouse.move(box.x + 40, box.y - 5);
     else await page.mouse.move(box.x + box.width + 5, box.y + box.height / 2);
     await waitForFrameworkRender(page);
