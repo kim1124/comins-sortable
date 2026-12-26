@@ -60,6 +60,16 @@ for (const [key, stopped] of [['Enter', false], [' ', false], ['Escape', true], 
   });
 }
 
+test('a key that goes down during a drag and up after it keeps its click', () => {
+  const fixture = scopeFixture();
+  fixture.begin('todo', 0);
+  fixture.area('todo').dispatch('keydown', { key: ' ' });
+  fixture.release();
+  fixture.area('todo').dispatch('keyup', { key: ' ' });
+  assert.equal(clickStopped(fixture, { detail: 0, pointerId: -1 }), false);
+  fixture.scope.destroy();
+});
+
 test('a new press before the change is verified ends the guard', () => {
   const fixture = scopeFixture();
   fixture.drop('todo', 0, 'done', 0);

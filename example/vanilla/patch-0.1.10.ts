@@ -64,6 +64,7 @@ function mountBoard(app: Element, query: URLSearchParams): void {
 
 /**
  * `hidden` is a comma-separated list of items that are filtered out with display: none.
+ * `ids` lists the items, one letter each.
  * `above` puts a second list 16px above the first one, and `refuse-first` refuses the first place.
  * `threshold` sets `swapThreshold`, `copy` copies items out of the list, and `list` styles it.
  * `tag` and `css` set the element and the class style of the items; `placeholder` styles a
@@ -74,7 +75,7 @@ function mountList(app: Element, query: URLSearchParams): void {
   const hidden = new Set((query.get('hidden') ?? '').split(','));
   const horizontal = query.has('row');
   const list = element('div', { style: horizontal ? 'display:flex;gap:12px' : query.has('css') ? 'display:block' : '' });
-  for (const id of ['a', 'b', 'c', 'd', 'e']) {
+  for (const id of query.get('ids') ?? 'abcde') {
     const card = query.has('link')
       ? element('a', { 'data-sortable-id': id, href: `#opened-${id}`, style: 'display:block' })
       : element(query.get('tag') ?? 'div', { 'data-sortable-id': id, class: 'patch-item' }, id);
@@ -84,14 +85,15 @@ function mountList(app: Element, query: URLSearchParams): void {
     list.append(card);
   }
   list.style.cssText += query.get('list') ?? '';
-  const above = element('div', { style: 'margin-bottom:16px' });
+  const above = element('div', { class: 'patch-above', style: 'margin-bottom:16px' });
   if (query.has('above')) {
     for (const id of ['x', 'y']) above.append(element('div', { 'data-sortable-id': id }, id));
     app.append(above);
   }
   app.append(list);
   if (query.has('css')) {
-    app.append(element('style', {}, `.patch-item { ${query.get('css')} } .patch-placeholder { ${query.get('placeholder') ?? ''} }`));
+    app.append(element('style', {}, `.patch-item { ${query.get('css')} }
+      .patch-placeholder { ${query.get('placeholder') ?? ''} } .patch-above .patch-placeholder { ${query.get('above') ?? ''} }`));
   }
   const dragOverlay = {
     render: ({ container }: { container: HTMLElement }) => { container.textContent = 'overlay'; return { destroy() {} }; },

@@ -179,6 +179,8 @@ for (const [query, time] of [
     ['a variable of which the application changes one part', '--gap: 6px; margin: var(--gap);', { marginBottom: '12px' }, { computed: '6px 6px 12px', marginBottom: '12px' }],
     ['a shorthand that the application replaces', 'margin: 0px 8px; transition: transform 2s linear;', { margin: '0px 5px', transition: 'opacity 2s' }, { margin: '0px 5px', transition: 'opacity 2s' }],
     ['a shorthand that the application turns off', 'margin: 8px; transition: transform 2s linear;', { margin: '0px', transition: 'none' }, { margin: '0px', transition: 'none' }],
+    ['a delayed shorthand that the application replaces without a delay', 'transition: transform 2s linear 1s;', { transition: 'opacity 2s linear 0ms' }, { transition: 'opacity 2s linear', transitionDelay: '0ms' }],
+    ['a shorthand that the application replaces without a duration', 'transition: transform 2s linear 1s;', { transition: 'opacity 0ms' }, { transitionProperty: 'opacity', transitionDuration: '0ms', transitionDelay: '0s' }],
     ['nothing until the application writes a shorthand', '', { margin: '0px', transition: 'opacity 2s' }, { margin: '0px', transition: 'opacity 2s' }],
     ['a shorthand that the application removes', '--gap: 6px; margin: var(--gap); transition: opacity 2s;', { margin: '', transition: '' }, { margin: '', marginTop: '', transition: '', transitionDuration: '' }],
     ['a shorthand that the application replaces with a variable', '--gap: 6px; margin: 8px;', { margin: 'var(--gap)' }, { margin: 'var(--gap)' }],
@@ -319,6 +321,64 @@ for (const edge of ['top', 'bottom', 'left', 'right'] as const) {
     await expectDrop(page, errors, 'list/c', { list: isStart ? ['c', 'a', 'b', 'd', 'e'] : ['a', 'b', 'd', 'e', 'c'] }, 'reorder');
   });
 }
+
+for (const [name, query, id, edge, order] of [
+  ['the end behind a hidden item', 'ids=abhs&hidden=h', 's', 'bottom', 'abhs'],
+  ['the start before a hidden item', 'ids=shab&hidden=h', 's', 'top', 'shab'],
+] as const) {
+  test(`going past ${name} without passing a visible item changes nothing`, async ({ page }) => {
+    const errors = await openVanilla(page, `case=list&${query}`);
+    await beginDrag(page, 'list', id);
+    const list = (await page.locator('[data-comins-sortable-area="list"]').boundingBox())!;
+    await page.mouse.move(list.x + 40, edge === 'top' ? list.y - 5 : list.y + list.height + 5, { steps: 4 });
+    await waitForFrameworkRender(page);
+    await page.mouse.up();
+    await expectDrop(page, errors, `list/${id}`, { list: [...order] });
+  });
+}
+
+for (const [name, query, id, edge] of [
+  ['bottom to top', 'ids=ab&list=display:flex;flex-direction:column-reverse', 'a', 'top'],
+  ['bottom to top', 'ids=ab&list=display:flex;flex-direction:column-reverse', 'a', 'bottom'],
+  ['right to left', 'row&ids=ab&list=direction:rtl', 'a', 'right'],
+  ['right to left', 'row&ids=ab&list=direction:rtl', 'b', 'left'],
+  ['line to line', 'row&list=flex-wrap:wrap;width:300px', 'c', 'right'],
+] as const) {
+  test(`going past the ${edge} of a list that runs from ${name} still cancels the move of ${id}`, async ({ page }) => {
+    const errors = await openVanilla(page, `case=list&${query}`);
+    const ids = await domIds(page, 'list');
+    const box = (await page.locator('[data-comins-sortable-area="list"]').boundingBox())!;
+    const source = (await item(page, 'list', id).boundingBox())!;
+    await page.mouse.move(source.x + 20, source.y + source.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(source.x + 30, source.y + source.height / 2, { steps: 2 });
+    const y = source.y + source.height / 2;
+    await page.mouse.move(...({
+      top: [box.x + 40, box.y - 5], bottom: [box.x + 40, box.y + box.height + 5],
+      left: [box.x - 5, y], right: [box.x + box.width + 5, y],
+    } as Record<string, [number, number]>)[edge]!);
+    await waitForFrameworkRender(page);
+    await expect(page.locator('[data-comins-sortable-placeholder]')).toBeHidden();
+    await page.mouse.up();
+    await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
+    expect(await domIds(page, 'list')).toEqual(ids);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('a placeholder follows the display that the application sets for each area', async ({ page }) => {
+  await openVanilla(page, new URLSearchParams({ case: 'list', tag: 'a', css: 'display: block; padding: 12px;', above: 'display: grid;' }).toString());
+  await pressAndMove(page, 'c');
+  const display = () => page.locator('[data-comins-sortable-placeholder]').evaluate((element) => getComputedStyle(element).display);
+  expect(await display()).toBe('block');
+  const above = (await page.locator('[data-comins-sortable-area="above"]').boundingBox())!;
+  await page.mouse.move(above.x + 40, above.y + above.height / 2, { steps: 4 });
+  await waitForFrameworkRender(page);
+  expect(await display()).toBe('grid');
+  await moveBefore(page, 'a');
+  expect(await display()).toBe('block');
+  await page.mouse.up();
+});
 
 for (const [name, query, scrollTop, edge] of [
   ['that scrolls itself', 'list=height:120px;overflow:auto', 60, 'top'],

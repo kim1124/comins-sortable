@@ -11,7 +11,7 @@ import { SortableError } from './errors.js';
 import { disposeOnce, runCleanups } from './dispose-once.js';
 import { createFeedback } from './feedback.js';
 import { itemBoundary } from './item-boundary.js';
-import { itemIdReaderForPass } from './item-id-reader.js';
+import { isBatchedItemIdReader, itemIdReaderForPass } from './item-id-reader.js';
 import {
   GeometryCache,
   resolveDirection,
@@ -409,6 +409,7 @@ export function createSortableScopeInternal(
     if (dragClick !== 'held' || event.pointerId === dragPointerId) dragClick = null;
   };
 
+  // Space clicks when it goes up, and it can go down before the drag ends.
   const forgetDragClickOnKey = (event: KeyboardEvent): void => {
     if (attempt === null && dragClick !== 'held' && (event.key === 'Enter' || event.key === ' ')) {
       dragClick = null;
@@ -746,7 +747,7 @@ export function createSortableScopeInternal(
       areas,
       registry,
       rectFor,
-      (area) => isScrolledContent(area.element, platform.window),
+      platform.window,
     );
     if (active !== dragging) return;
     if (dragging.rejectionTarget !== null) {
@@ -1170,6 +1171,7 @@ export function createSortableScopeInternal(
     element.addEventListener('pointerdown', area.press, true);
     element.addEventListener('pointerup', area.pressEnd, true);
     element.addEventListener('keydown', area.keyPress, true);
+    element.addEventListener('keyup', area.keyPress, true);
     element.addEventListener('click', area.click, true);
     element.addEventListener('pointerdown', area.pointerDown);
     element.addEventListener('contextmenu', area.contextMenu);
@@ -1195,6 +1197,7 @@ export function createSortableScopeInternal(
         () => element.removeEventListener('pointerdown', area.press, true),
         () => element.removeEventListener('pointerup', area.pressEnd, true),
         () => element.removeEventListener('keydown', area.keyPress, true),
+        () => element.removeEventListener('keyup', area.keyPress, true),
         () => element.removeEventListener('click', area.click, true),
         () => area.animator.destroy(),
         () => disposeSelection(area),
@@ -1231,11 +1234,14 @@ export function createSortableScopeInternal(
       const nextRegistered = registeredArea(area.element, next);
       const validation = area.options.group !== next.group || area.options.getItemId !== next.getItemId
         ? 'all'
-        : area.options.item !== next.item ? 'area' : 'none';
+        // Frameworks update areas one after another, so a sibling can still hold a moved item.
+        : area.options.item === next.item ? 'none' : isBatchedItemIdReader(next.getItemId) ? 'area' : 'all';
       if (validation === 'none') {
         // The selection is synced below. Fail before any option is applied if it cannot be read.
         const readItemId = itemIdReaderForPass(next);
-        for (const element of directItems(area)) readItemId(element);
+        for (const element of directItems(area)) {
+          if ((readItemId(element) ?? null) === null) throw new SortableError('MISSING_ITEM_ID');
+        }
       }
       area.disposeRegistry();
       try {
@@ -1654,7 +1660,7 @@ function locateDestination(
   areas: ReadonlyMap<string, ScopeArea>,
   registry: AreaRegistry,
   rectFor: (element: Element) => RectSnapshot,
-  isScrolled: (area: ScopeArea) => boolean,
+  window: Window,
 ): {
   destination?: LocatedDestination;
   rejection: RejectionReason | null;
@@ -1894,12 +1900,20 @@ function locateDestination(
     if ((isPastStart ? start - position : position - end) > LIST_END_DISTANCE) return null;
     const first = rendered[0];
     const last = rendered[rendered.length - 1];
-    // In a reversed or right-to-left list the first item is at the other end.
-    if (first !== undefined && last !== undefined && (direction === 'vertical'
-      ? first.geometry.rect.top > last.geometry.rect.top
-      : first.geometry.rect.left > last.geometry.rect.left)) return null;
-    if (isScrolled(area) || createsNestedCycle(dragging, area, areas)) return null;
-    const index = isPastStart ? first?.index ?? 0 : last === undefined ? elements.length : last.index + 1;
+    // In a reversed or right-to-left list the first item is at the other end, and a list
+    // that wraps has an end on every line.
+    const startOf = ({ geometry: { rect } }: (typeof rendered)[number]): number => (
+      direction === 'vertical' ? rect.top : rect.left
+    );
+    if (rendered.some((item, at) => at > 0 && startOf(item) < startOf(rendered[at - 1]!))) return null;
+    if (rendered.length === 1 && isReversedList(area.element, direction, window)) return null;
+    if (isScrolledContent(area.element, window) || createsNestedCycle(dragging, area, areas)) return null;
+    // Without a visible item in between, hidden items do not change their order either.
+    const isAlreadyThere = !rendered.some((item) => (
+      isPastStart ? item.index < previous!.index : item.index >= previous!.index
+    ));
+    const index = isAlreadyThere ? previous!.index
+      : isPastStart ? first?.index ?? 0 : last === undefined ? elements.length : last.index + 1;
     const destination: LocatedDestination = {
       area,
       location: { areaId: area.options.areaId, index },
@@ -1964,6 +1978,14 @@ function isScrolledContent(element: Element, window: Window): boolean {
     if (overflowX !== 'visible' || overflowY !== 'visible') return true;
   }
   return false;
+}
+
+/** Whether the items of the area run from its end to its start. */
+function isReversedList(element: Element, direction: 'vertical' | 'horizontal', window: Window): boolean {
+  const style = window.getComputedStyle(element);
+  const flex = style.display.includes('flex') ? style.flexDirection : '';
+  if (direction === 'vertical') return flex === 'column-reverse';
+  return (style.direction === 'rtl') !== (flex === 'row-reverse');
 }
 
 function isRendered(rect: RectSnapshot): boolean {

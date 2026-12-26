@@ -301,6 +301,34 @@ test('cleanup leaves focus where the application placed it', () => {
   fixture.scope.destroy();
 });
 
+test('an option update still reports an item without an ID', () => {
+  const fixture = scopeFixture();
+  fixture.scope.updateArea('todo', { getItemId: (element) => element.getAttribute('data-sortable-id') as string });
+  fixture.item('todo', 0).removeAttribute('data-sortable-id');
+  assert.throws(() => fixture.scope.updateArea('todo', { disabled: true }), { code: 'MISSING_ITEM_ID' });
+  fixture.scope.destroy();
+});
+
+test('a wider item selector that duplicates an ID of another area is refused', () => {
+  const platform = fakePlatform();
+  const scope = createSortableScopeInternal({}, platform);
+  const mount = (areaId: string, items: readonly (readonly [string, string])[]) => {
+    const element = fakeElement('DIV', { ownerDocument: platform.document });
+    for (const [id, name] of items) {
+      element.appendChild(fakeElement('DIV', { ownerDocument: platform.document, attributes: { 'data-sortable-id': id, [name]: '' } }));
+    }
+    scope.registerArea(element, {
+      areaId, group: 'tasks', item: '[data-card]', getItemId: (child) => child.getAttribute('data-sortable-id') as string,
+    });
+  };
+  mount('todo', [['a', 'data-card'], ['x', 'data-extra']]);
+  mount('done', [['x', 'data-card']]);
+  assert.throws(() => scope.updateArea('todo', { item: '[data-sortable-id]' }), { code: 'DUPLICATE_ITEM_ID' });
+  // The refused selector is not kept, so checking the whole group again succeeds.
+  scope.updateArea('done', { group: { name: 'tasks' }, getItemId: (child) => child.getAttribute('data-sortable-id') as string });
+  scope.destroy();
+});
+
 test('an option update does not read sibling areas, but an identity change does', () => {
   let doneReads = 0;
   const fixture = scopeFixture();

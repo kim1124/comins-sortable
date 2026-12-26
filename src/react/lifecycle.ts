@@ -63,7 +63,12 @@ export function createReactAreaLifecycle<T>(options: {
   let ownsController = false;
   let unregister: (() => void) | null = null;
   let registeredOptions: SortableAreaOptions | null = null;
-  const createReader = () => itemIdForElement(() => element, () => props);
+  // After a refused update the registration still has the previous key, but the new items.
+  let refused: { itemKey: ItemKey<T>; applied: ItemKey<T> } | null = null;
+  const readableProps = (): ReactAreaLifecycleProps<T> => (
+    refused?.itemKey === props.itemKey ? { ...props, itemKey: refused.applied } : props
+  );
+  const createReader = () => itemIdForElement(() => element, readableProps);
   let readItemId = createReader();
 
   const ensureController = (): ReactSortableController<T> => {
@@ -88,7 +93,7 @@ export function createReactAreaLifecycle<T>(options: {
     if (element === null || unregister !== null) {
       return;
     }
-    const binding = createBinding(() => props, () => element);
+    const binding = createBinding(readableProps, () => element);
     const nextOptions = areaOptions(props, readItemId);
     unregister = ensureController().registerArea(element, binding, nextOptions);
     registeredOptions = nextOptions;
@@ -96,6 +101,7 @@ export function createReactAreaLifecycle<T>(options: {
 
   return {
     sync(nextProps) {
+      refused = null;
       props = nextProps;
     },
     update(nextProps) {
@@ -103,6 +109,7 @@ export function createReactAreaLifecycle<T>(options: {
       const itemsChanged = appliedProps.items !== nextProps.items;
       const keyChanged = itemKeyChanged(appliedProps, nextProps);
       const previousProps = appliedProps;
+      refused = null;
       props = nextProps;
       appliedProps = nextProps;
       if (areaChanged) {
@@ -120,6 +127,7 @@ export function createReactAreaLifecycle<T>(options: {
             ensureController().updateArea(props.areaId, nextOptions);
           } catch (error) {
             readItemId = previousReader;
+            if (keyChanged) refused = { itemKey: nextProps.itemKey, applied: previousProps.itemKey };
             appliedProps = previousProps;
             throw error;
           }

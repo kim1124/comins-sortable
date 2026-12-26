@@ -41,7 +41,7 @@ const SHORTHAND_PARTS = {
 // These act as `0` and `none`, but the application does not write them this way. Its own
 // `margin: 0` or `transition: none` is then not taken for the value of the drag.
 const NO_MARGIN = '0em';
-const NO_TRANSITION = '--comins-sortable-none 0ms cubic-bezier(0, 0, 1, 1) 0ms';
+const NO_TRANSITION = '--comins-sortable-none calc(0ms) cubic-bezier(0, 0, 1, 1) calc(0ms)';
 
 type StyleProperty = FeedbackProperty | (typeof SHORTHAND_PARTS)[keyof typeof SHORTHAND_PARTS][number];
 
@@ -98,11 +98,18 @@ export function createFeedback(
   const rect = source.getBoundingClientRect();
   const { display: sourceDisplay, verticalAlign: sourceAlign } = platform.window.getComputedStyle(source);
   let displayParent: Element | null = null;
+  let setsDisplay = false;
   // The placeholder has the tag of the item but not its classes, so a link that is styled
   // as a block would leave an inline placeholder, which has no height.
   const followSourceDisplay = (parent: Element): void => {
     if (parent === displayParent) return;
     displayParent = parent;
+    if (setsDisplay) {
+      // The styles of this area apply to the placeholder without the previous choice.
+      styledPlaceholder.style.display = '';
+      styledPlaceholder.style.verticalAlign = '';
+      setsDisplay = false;
+    }
     const current = platform.window.getComputedStyle(placeholder).display;
     const display = placeholderDisplay(sourceDisplay, current);
     if (display === null) return;
@@ -122,6 +129,7 @@ export function createFeedback(
     probe.remove();
     if (chosen) return;
     styledPlaceholder.style.display = display;
+    setsDisplay = true;
     // An empty inline block sits on the baseline and would make its line taller.
     if (display === 'inline-block') {
       styledPlaceholder.style.verticalAlign = sourceAlign === 'baseline' ? 'top' : sourceAlign;

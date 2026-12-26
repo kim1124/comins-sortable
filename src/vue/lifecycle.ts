@@ -59,7 +59,12 @@ export function createVueAreaLifecycle<T>(options: {
   let ownsController = false;
   let unregister: (() => void) | null = null;
   let registeredOptions: SortableAreaOptions | null = null;
-  const createReader = () => itemIdForElement(() => element, () => props);
+  // After a refused update the registration still has the previous key, but the new items.
+  let refused: { itemKey: ItemKey<T>; applied: ItemKey<T> } | null = null;
+  const readableProps = (): VueAreaLifecycleProps<T> => (
+    refused?.itemKey === props.itemKey ? { ...props, itemKey: refused.applied } : props
+  );
+  const createReader = () => itemIdForElement(() => element, readableProps);
   let readItemId = createReader();
   // Vue mutates one props object, so keep what the last applied key was.
   let appliedKey = rememberItemKey(keyUse(props));
@@ -78,7 +83,7 @@ export function createVueAreaLifecycle<T>(options: {
   };
   const register = (): void => {
     if (element === null || unregister !== null) return;
-    const binding = createBinding(() => props, () => element, options.emitModelValue);
+    const binding = createBinding(readableProps, () => element, options.emitModelValue);
     const nextOptions = areaOptions(props, readItemId);
     unregister = ensureController().registerArea(element, binding, nextOptions);
     registeredOptions = nextOptions;
@@ -88,6 +93,7 @@ export function createVueAreaLifecycle<T>(options: {
     update(nextProps) {
       const areaChanged = registeredOptions !== null && registeredOptions.areaId !== nextProps.areaId;
       props = nextProps;
+      refused = null;
       if (areaChanged) {
         disposeRegistration();
         register();
@@ -105,6 +111,7 @@ export function createVueAreaLifecycle<T>(options: {
             ensureController().updateArea(props.areaId, nextOptions);
           } catch (error) {
             readItemId = previousReader;
+            if (keyChanged) refused = { itemKey: props.itemKey, applied: appliedKey.itemKey };
             throw error;
           }
           registeredOptions = nextOptions;

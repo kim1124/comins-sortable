@@ -526,9 +526,14 @@ for (const inline of [true, false]) test(`Vue reports an item key change that du
     };
   };
   const updateTodo = mount('todo', [{ id: 'a', code: 'x' }]);
-  mount('done', [{ id: 'x', code: 'y' }]);
+  const updateDone = mount('done', [{ id: 'x', code: 'y' }]);
+  // A refused key is not kept: another area whose IDs are checked with it still updates.
   assert.throws(() => updateTodo('code'), hasCode('DUPLICATE_ITEM_ID'));
+  updateDone('code');
+  updateDone('id');
   assert.throws(() => updateTodo((item) => item.code), hasCode('DUPLICATE_ITEM_ID'));
+  updateDone('code');
+  updateDone('id');
   updateTodo((item) => item.id);
   controller.destroy();
 });
