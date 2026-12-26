@@ -369,7 +369,8 @@ for (const [name, query, id, edge] of [
     await page.mouse.down();
     await page.mouse.move(source.x + 30, source.y + source.height / 2, { steps: 2 });
     // The frame that starts the drag does not look for a destination yet.
-    await expect(page.locator('[data-comins-sortable-dragging]')).toHaveCount(1);
+    await expect(page.locator('[data-comins-sortable-dragging]')).toHaveAttribute('data-sortable-id', id);
+    await expect(page.locator('[data-comins-sortable-area="list"] > [data-comins-sortable-placeholder]')).toBeVisible();
     const y = source.y + source.height / 2;
     await page.mouse.move(...({
       top: [box.x + 40, box.y - 5], bottom: [box.x + 40, box.y + box.height + 5],
@@ -380,6 +381,7 @@ for (const [name, query, id, edge] of [
     await page.mouse.up();
     await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
     expect(await domIds(page, 'list')).toEqual(ids);
+    await expect(page.locator(markers)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 }
@@ -388,6 +390,8 @@ for (const style of ['row&list=direction:rtl', 'row&list=flex-direction:row-reve
   'css=width:80px&list=display:grid;grid-auto-flow:column;direction:rtl', 'row&list=']) {
   test(`going past another list with one item and ${style} still cancels the move`, async ({ page }) => {
     const errors = await openVanilla(page, `case=list&above&ids=a&${style};margin-top:60px`);
+    // At full width the moved item would get a line of its own.
+    await page.addStyleTag({ content: '.patch-above { display: block !important } .patch-above > * { display: inline-block; width: 80px }' });
     await beginDrag(page, 'above', 'x');
     const list = page.locator('[data-comins-sortable-area="list"]');
     const box = (await list.boundingBox())!;
@@ -403,6 +407,70 @@ for (const style of ['row&list=direction:rtl', 'row&list=flex-direction:row-reve
     expect(await domIds(page, 'list')).toEqual(['a']);
     expect(await domIds(page, 'above')).toEqual(['x', 'y']);
     await expect(page.locator(markers)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}
+
+for (const style of ['row&list=direction:rtl', 'row&list=flex-direction:row-reverse', 'css=width:80px&list=display:grid;grid-auto-flow:column;direction:rtl']) {
+  for (const edge of ['left', 'right'] as const) {
+    test(`going past the ${edge} of another list with one item and ${style} still cancels the move`, async ({ page }) => {
+      const errors = await openVanilla(page, `case=list&above&ids=a&${style};margin-top:60px`);
+      await beginDrag(page, 'above', 'x');
+      const list = page.locator('[data-comins-sortable-area="list"]');
+      const box = (await list.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
+      await expect(list.locator('> [data-comins-sortable-placeholder]')).toBeVisible();
+      const now = (await list.boundingBox())!;
+      await page.mouse.move(edge === 'left' ? now.x - 5 : now.x + now.width + 5, now.y + now.height / 2);
+      await waitForFrameworkRender(page);
+      await page.mouse.up();
+      await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
+      expect(await domIds(page, 'list')).toEqual(['a']);
+      expect(await domIds(page, 'above')).toEqual(['x', 'y']);
+      await expect(page.locator(markers)).toHaveCount(0);
+      expect(errors).toEqual([]);
+    });
+  }
+}
+
+for (const [name, query, edge, order] of [
+  ['of different heights while they animate', 'ids=abc&animation=2000&first=height:120px', 'bottom', 'bca'],
+  ['of one height while they animate', 'ids=abc&animation=2000', 'bottom', 'bca'],
+  ['of different widths while they animate', 'row&ids=abc&animation=2000&first=width:240px', 'right', 'bca'],
+  ['of different widths in a column', 'ids=abc&css=width:80px&list=display:flex;flex-direction:column;gap:8px;align-items:flex-start&first=width:300px', 'bottom', 'bca'],
+] as const) {
+  test(`the first item drops past the ${edge} of a list with items ${name}`, async ({ page }) => {
+    const errors = await openVanilla(page, `case=list&${query}`);
+    await beginDrag(page, 'list', 'a');
+    const area = page.locator('[data-comins-sortable-area="list"]');
+    const box = (await area.boundingBox())!;
+    const at = (offset: number): [number, number] => (edge === 'bottom'
+      ? [box.x + 40, box.y + box.height + offset] : [box.x + box.width + offset, box.y + box.height / 2]);
+    if (query.includes('animation')) {
+      // Put the placeholder at the end first, so that the other items are still on their way.
+      await page.mouse.move(...at(-4));
+      await expect.poll(() => area.evaluate((list) => list.lastElementChild!.hasAttribute('data-comins-sortable-placeholder'))).toBe(true);
+      expect(await area.evaluate((list) => list.getAnimations({ subtree: true }).length)).toBeGreaterThan(0);
+    }
+    await page.mouse.move(...at(5));
+    await waitForFrameworkRender(page);
+    await page.mouse.up();
+    await expectDrop(page, errors, 'list/a', { list: [...order] }, 'reorder');
+  });
+}
+
+for (const [selected, dragged, edge] of [['b', 'c', 'top'], ['c', 'a', 'right']] as const) {
+  test(`going past the ${edge} of a list with two lines still cancels the move of ${selected} and ${dragged} together`, async ({ page }) => {
+    const errors = await openVanilla(page, 'case=list&multi&ids=abc&css=display:inline-block;width:80px;height:40px&list=width:200px');
+    for (const id of [selected, dragged]) await item(page, 'list', id).click({ modifiers: ['ControlOrMeta'] });
+    await beginDrag(page, 'list', dragged);
+    const box = (await page.locator('[data-comins-sortable-area="list"]').boundingBox())!;
+    const line = (await item(page, 'list', 'b').boundingBox())!;
+    await page.mouse.move(...(edge === 'top' ? [box.x + 40, box.y - 5] : [box.x + box.width + 5, line.y + 20]) as [number, number]);
+    await waitForFrameworkRender(page);
+    await page.mouse.up();
+    await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
+    expect(await domIds(page, 'list')).toEqual(['a', 'b', 'c']);
     expect(errors).toEqual([]);
   });
 }

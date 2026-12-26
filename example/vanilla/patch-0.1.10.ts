@@ -66,6 +66,7 @@ function mountBoard(app: Element, query: URLSearchParams): void {
  * `hidden` is a comma-separated list of items that are filtered out with display: none.
  * `ids` lists the items, one letter each.
  * `above` puts a second list 16px above the first one, and `refuse-first` refuses the first place.
+ * `multi` lets several items be selected and moved together, and `first` styles the first item.
  * `threshold` sets `swapThreshold`, `copy` copies items out of the list, and `list` styles it.
  * `tag` and `css` set the element and the class style of the items; `placeholder` styles a
  * class of the placeholder.
@@ -85,6 +86,7 @@ function mountList(app: Element, query: URLSearchParams): void {
     list.append(card);
   }
   list.style.cssText += query.get('list') ?? '';
+  (list.firstElementChild as HTMLElement).style.cssText += query.get('first') ?? '';
   const above = element('div', { class: 'patch-above', style: 'margin-bottom:16px' });
   if (query.has('above')) {
     for (const id of ['x', 'y']) above.append(element('div', { 'data-sortable-id': id }, id));
@@ -103,6 +105,7 @@ function mountList(app: Element, query: URLSearchParams): void {
     ...(query.has('css') ? { ignore: 'button', placeholder: { className: 'patch-placeholder' } } : {}),
     ...(query.has('refuse-first') ? { accept: (context: DragContext) => context.destination?.index !== 0 } : {}),
     ...(query.has('threshold') ? { swapThreshold: Number(query.get('threshold')) } : {}),
+    ...(query.has('multi') ? { multiDrag: true } : {}),
     ...(query.has('copy') ? { group: { name: 'items', pull: 'copy' as const } } : {}),
     ...(query.has('overlay') ? { dragOverlay } : {}),
     ...(query.has('link') ? { handle: '[data-test-handle]' } : {}), ...callbacks,

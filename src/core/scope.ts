@@ -1874,6 +1874,40 @@ function locateDestination(
   }
 
   /**
+   * The direction in which the area's items form a single line in document order, or null.
+   * Only such a line has its first and last item at the ends of the area.
+   */
+  const endsDirection = (area: ScopeArea, elements: readonly Element[]): 'vertical' | 'horizontal' | null => {
+    const placeholder = dragging.feedback?.placeholder;
+    if (placeholder == null || !area.element.contains(placeholder)) return null;
+    // The placeholder takes the place of the dragged element. Other selected items keep theirs.
+    const line = elements.filter((element) => element !== dragging.sourceElement);
+    let next = placeholder.nextSibling;
+    while (next !== null && !line.some((element) => element === next)) next = next.nextSibling;
+    const place = line.findIndex((element) => element === next);
+    line.splice(place < 0 ? line.length : place, 0, placeholder);
+    // Unlike client rectangles, offsets leave out the transforms of a running animation.
+    const boxes = (line as HTMLElement[])
+      .map(({ offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height }) => (
+        { left, top, right: left + width, bottom: top + height }
+      ))
+      .filter((box) => box.right > box.left || box.bottom > box.top);
+    // One item alone does not show in which direction the list runs.
+    if (boxes.length < 2) return null;
+    const { direction } = area.options;
+    const runs = (follows: (box: typeof boxes[number], before: typeof boxes[number]) => boolean) => (
+      boxes.every((box, at) => at === 0 || follows(box, boxes[at - 1]!))
+    );
+    if ((direction === 'auto' || direction === 'vertical') && runs((box, before) => (
+      box.top > before.top && box.left < before.right && before.left < box.right
+    ))) return 'vertical';
+    if ((direction === 'auto' || direction === 'horizontal') && runs((box, before) => (
+      box.left > before.left && box.top < before.bottom && before.top < box.bottom
+    ))) return 'horizontal';
+    return null;
+  };
+
+  /**
    * Moving an item to an end of a list easily carries the pointer a little past that end,
    * so the list that was the destination until then keeps the item there.
    */
@@ -1890,18 +1924,8 @@ function locateDestination(
     const rendered = elements
       .map((element, index) => ({ index, geometry: { id: '', rect: rectFor(element) } }))
       .filter(({ geometry }) => isRendered(geometry.rect));
-    // The placeholder shows the place of the dragged item, so the layout is known only with it.
-    const placeholder = dragging.feedback?.placeholder;
-    if (placeholder == null || !area.element.contains(placeholder)) return null;
-    const line = rendered.map(({ geometry }) => geometry);
-    let next = placeholder.nextSibling;
-    while (next !== null && !rendered.some(({ index }) => elements[index] === next)) next = next.nextSibling;
-    const place = rendered.findIndex(({ index }) => elements[index] === next);
-    line.splice(place < 0 ? line.length : place, 0, { id: '', rect: placeholder.getBoundingClientRect() });
-    // One item alone does not show in which direction the list runs.
-    if (line.length < 2) return null;
-    const direction = resolveDirection(area.options.direction, line);
-    if (direction === 'grid') return null;
+    const direction = endsDirection(area, allElements);
+    if (direction === null) return null;
     const { clientX: x, clientY: y } = pointer;
     const { left, right, top, bottom } = rectFor(area.element);
     const [position, start, end, isBeside] = direction === 'vertical'
@@ -1913,15 +1937,6 @@ function locateDestination(
     if ((isPastStart ? start - position : position - end) > LIST_END_DISTANCE) return null;
     const first = rendered[0];
     const last = rendered[rendered.length - 1];
-    // Only a single line of items in document order has its first and last item at the ends.
-    const isInOneLine = line.every(({ rect }, at) => {
-      if (at === 0) return true;
-      const { rect: before } = line[at - 1]!;
-      return direction === 'vertical'
-        ? rect.top > before.top && rect.left < before.right && before.left < rect.right
-        : rect.left > before.left && rect.top < before.bottom && before.top < rect.bottom;
-    });
-    if (!isInOneLine) return null;
     const { display, flexWrap } = window.getComputedStyle(area.element);
     if (display.includes('flex') && flexWrap !== 'nowrap') return null;
     if (isScrolledContent(area.element, window) || createsNestedCycle(dragging, area, areas)) return null;
