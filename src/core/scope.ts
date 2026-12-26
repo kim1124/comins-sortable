@@ -410,8 +410,9 @@ export function createSortableScopeInternal(
   };
 
   const forgetDragClickOnKey = (event: KeyboardEvent): void => {
-    // Space clicks when it goes up, and it can go down before the drag ends.
-    const clicks = event.key === ' ' || (event.key === 'Enter' && event.type !== 'keyup');
+    // Enter clicks when it goes down. Space clicks when it goes up, and it can go down
+    // before the drag ends.
+    const clicks = event.key === (event.type === 'keyup' ? ' ' : 'Enter');
     if (attempt === null && dragClick !== 'held' && clicks) {
       dragClick = null;
     }
@@ -1902,24 +1903,31 @@ function locateDestination(
     if ((isPastStart ? start - position : position - end) > LIST_END_DISTANCE) return null;
     const first = rendered[0];
     const last = rendered[rendered.length - 1];
-    // In a reversed or right-to-left list the first item is at the other end, and a list
-    // that wraps has an end on every line.
+    // Only a single line of items in document order has its first and last item at the ends.
     const isInOneLine = rendered.every((item, at) => {
       if (at === 0) return true;
       const { rect } = item.geometry;
       const { rect: before } = rendered[at - 1]!.geometry;
-      if (direction === 'horizontal') return rect.left >= before.left;
-      return rect.top >= before.top && !(rect.left >= before.right && rect.top < before.bottom);
+      return direction === 'vertical'
+        ? rect.top > before.top && rect.left < before.right && before.left < rect.right
+        : rect.left > before.left && rect.top < before.bottom && before.top < rect.bottom;
     });
     if (!isInOneLine) return null;
     const { display, flexDirection, flexWrap, direction: textDirection } = window.getComputedStyle(area.element);
     const flex = display.includes('flex') ? flexDirection : '';
     if (flex !== '' && flexWrap !== 'nowrap') return null;
-    // The place of a single item does not show in which direction the list runs.
-    const isReversed = flex.startsWith('row') || (flex === '' && direction === 'horizontal')
-      ? (textDirection === 'rtl') !== (flex === 'row-reverse')
-      : flex === 'column-reverse';
-    if (rendered.length === 1 && isReversed) return null;
+    // Fewer than two items do not show in which direction the list runs.
+    if (rendered.length < 2) {
+      const runsSideways = flex === ''
+        ? direction === 'horizontal' || (
+          first !== undefined && window.getComputedStyle(elements[first.index]!).display.startsWith('inline')
+        )
+        : flex.startsWith('row');
+      const isReversed = runsSideways
+        ? (textDirection === 'rtl') !== (flex === 'row-reverse')
+        : flex === 'column-reverse';
+      if (isReversed) return null;
+    }
     if (isScrolledContent(area.element, window) || createsNestedCycle(dragging, area, areas)) return null;
     // Without a visible item in between, hidden items do not change their order either.
     const isAlreadyThere = !rendered.some((item) => (

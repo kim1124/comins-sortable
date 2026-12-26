@@ -770,6 +770,17 @@ for (const inline of [true, false]) test(`changing the item key to a field with 
   scope.destroy();
 });
 
+test('a refused item key is refused again for new item objects', () => {
+  const { scope, mount } = keyedAreas(fakePlatform());
+  const items = [{ id: 'a', code: 'x' }];
+  const todo = mount('todo', items);
+  mount('done', [{ id: 'x', code: 'y' }]);
+  assert.throws(() => todo.update(items, (value) => value.code), { code: 'DUPLICATE_ITEM_ID' });
+  assert.throws(() => todo.update([{ ...items[0]! }], (value) => value.code), { code: 'DUPLICATE_ITEM_ID' });
+  todo.update(items, (value) => value.id);
+  scope.destroy();
+});
+
 test('an inline item key that yields the same IDs is not an identity change', () => {
   const { scope, mount } = keyedAreas(fakePlatform());
   const [a, b, c] = ['a', 'b', 'c'].map((id) => ({ id, code: id })) as [Task & { code: string }, Task & { code: string }, Task & { code: string }];

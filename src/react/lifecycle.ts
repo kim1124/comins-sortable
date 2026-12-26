@@ -118,6 +118,7 @@ export function createReactAreaLifecycle<T>(options: {
       if (areaChanged) {
         disposeRegistration();
         register();
+        keyRefused = false;
         return;
       }
       const previousReader = readItemId;
@@ -138,13 +139,13 @@ export function createReactAreaLifecycle<T>(options: {
             throw error;
           }
           registeredOptions = nextOptions;
-          if (keyChanged) keyRefused = false;
         } else if (itemsChanged && nextOptions.animation !== false && nextOptions.animation !== undefined) {
           const currentController = ensureController();
           currentController.refreshArea?.(props.areaId);
         }
       }
       register();
+      keyRefused = false;
     },
     setElement(nextElement) {
       if (element === nextElement) {

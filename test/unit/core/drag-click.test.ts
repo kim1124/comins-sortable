@@ -50,11 +50,15 @@ test('a drag click without a click count is stopped', () => {
   fixture.scope.destroy();
 });
 
-for (const [key, stopped] of [['Enter', false], [' ', false], ['Escape', true], ['Control', true]] as const) {
-  test(`pressing ${JSON.stringify(key)} after a drag ${stopped ? 'keeps' : 'ends'} the guard`, () => {
+// Enter clicks when it goes down and Space when it goes up.
+for (const [type, key, stopped] of [
+  ['keydown', 'Enter', false], ['keyup', 'Enter', true], ['keydown', ' ', true], ['keyup', ' ', false],
+  ['keydown', 'Escape', true], ['keydown', 'Control', true],
+] as const) {
+  test(`${type} of ${JSON.stringify(key)} after a drag ${stopped ? 'keeps' : 'ends'} the guard`, () => {
     const fixture = scopeFixture();
     fixture.drop('todo', 0, 'todo', 1);
-    fixture.area('todo').dispatch('keydown', { key });
+    fixture.area('todo').dispatch(type, { type, key });
     assert.equal(clickStopped(fixture, { detail: 0 }), stopped);
     fixture.scope.destroy();
   });
@@ -63,18 +67,10 @@ for (const [key, stopped] of [['Enter', false], [' ', false], ['Escape', true], 
 test('a key that goes down during a drag and up after it keeps its click', () => {
   const fixture = scopeFixture();
   fixture.begin('todo', 0);
-  fixture.area('todo').dispatch('keydown', { key: ' ' });
+  fixture.area('todo').dispatch('keydown', { type: 'keydown', key: ' ' });
   fixture.release();
   fixture.area('todo').dispatch('keyup', { type: 'keyup', key: ' ' });
   assert.equal(clickStopped(fixture, { detail: 0, pointerId: -1 }), false);
-  fixture.scope.destroy();
-});
-
-test('releasing Enter does not end the guard, because it clicks when it goes down', () => {
-  const fixture = scopeFixture();
-  fixture.drop('todo', 0, 'todo', 1);
-  fixture.area('todo').dispatch('keyup', { type: 'keyup', key: 'Enter' });
-  assert.equal(clickStopped(fixture), true);
   fixture.scope.destroy();
 });
 

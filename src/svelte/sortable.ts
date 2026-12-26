@@ -67,6 +67,7 @@ interface ActionState<T> {
   createScope: (() => SvelteSortableScope<T>) | null;
   readItemId: ((element: Element) => SortableId) | null;
   appliedKey: ItemKeyUse<T>;
+  keyRefused: boolean;
   unregister: (() => void) | null;
   registeredOptions: SortableAreaOptions | null;
 }
@@ -106,6 +107,7 @@ export function createSvelteSortableAction<T>(
     createScope,
     readItemId: null,
     appliedKey: rememberItemKey(initialOptions),
+    keyRefused: false,
     unregister: null,
     registeredOptions: null,
   };
@@ -159,7 +161,10 @@ function updateAction<T>(state: ActionState<T>, nextOptions: SvelteSortableOptio
   }
   const currentReader = state.readItemId;
   // Core validates IDs only when the reader changes, so replace it with the key.
-  if (itemKeyChanged(state.appliedKey, nextOptions)) state.readItemId = null;
+  // New item objects cannot be compared, so a refused key is checked until one is accepted.
+  const keyChanged = itemKeyChanged(state.appliedKey, nextOptions)
+    || (state.keyRefused && state.appliedKey.itemKey !== nextOptions.itemKey);
+  if (keyChanged) state.readItemId = null;
   const nextAreaOptions = areaOptionsFor(state, nextOptions);
   const areaOptionsChanged = state.registeredOptions !== null
     && (state.readItemId !== currentReader || !sameOptions(state.registeredOptions, nextAreaOptions));
@@ -172,12 +177,14 @@ function updateAction<T>(state: ActionState<T>, nextOptions: SvelteSortableOptio
     } catch (error) {
       state.options = currentOptions;
       state.readItemId = currentReader;
+      if (keyChanged) state.keyRefused = true;
       throw error;
     }
   } else if (itemsChanged && nextAreaOptions.animation !== false && nextAreaOptions.animation !== undefined) {
     controllerForScope(requireScope(state.scope)).refreshArea?.(currentOptions.areaId);
   }
   state.appliedKey = rememberItemKey(nextOptions);
+  state.keyRefused = false;
 }
 
 function transition<T>(
@@ -211,6 +218,7 @@ function transition<T>(
     if (previousOwnsScope && previousScope !== candidateScope) previousScope.destroy();
     state.options = nextOptions;
     state.appliedKey = rememberItemKey(nextOptions);
+    state.keyRefused = false;
     state.scope = candidateScope;
     state.ownsScope = ownsCandidateScope;
     state.unregister = candidateRegistration.unregister;

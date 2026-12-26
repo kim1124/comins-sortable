@@ -179,7 +179,7 @@ for (const [query, time] of [
     ['a variable of which the application changes one part', '--gap: 6px; margin: var(--gap);', { marginBottom: '12px' }, { computed: '6px 6px 12px', marginBottom: '12px' }],
     ['a shorthand that the application replaces', 'margin: 0px 8px; transition: transform 2s linear;', { margin: '0px 5px', transition: 'opacity 2s' }, { margin: '0px 5px', transition: 'opacity 2s' }],
     ['a shorthand that the application turns off', 'margin: 8px; transition: transform 2s linear;', { margin: '0px', transition: 'none' }, { margin: '0px', transition: 'none' }],
-    ['a delayed shorthand that the application replaces without a delay', 'transition: transform 2s linear 1s;', { transition: 'opacity 2s linear 0ms' }, { transitionProperty: 'opacity', transitionDuration: '2s', transitionDelay: '0s' }],
+    ['a delayed shorthand that the application replaces without a delay', 'transition: transform 2s linear 1s;', { transition: 'opacity 2s linear 0ms' }, { transitionProperty: 'opacity', transitionDuration: '2s', transitionTimingFunction: 'linear', transitionDelay: '0s' }],
     ['a shorthand that the application replaces without a duration', 'transition: transform 2s linear 1s;', { transition: 'opacity 0ms' }, { transitionProperty: 'opacity', transitionDuration: '0s', transitionDelay: '0s' }],
     ['nothing until the application writes a shorthand', '', { margin: '0px', transition: 'opacity 2s' }, { margin: '0px', transition: 'opacity 2s' }],
     ['a shorthand that the application removes', '--gap: 6px; margin: var(--gap); transition: opacity 2s;', { margin: '', transition: '' }, { margin: '', marginTop: '', transition: '', transitionDuration: '' }],
@@ -347,6 +347,10 @@ for (const [name, query, id, edge] of [
   ['line to line with one item left on the last', 'row&ids=abc&list=flex-wrap:wrap;width:230px', 'c', 'right'],
   ['line to line with one item each', 'row&ids=abc&list=flex-wrap:wrap;width:150px', 'a', 'bottom'],
   ['line to line among tall inline blocks', 'ids=abcd&css=display:inline-block;width:80px;height:120px&list=width:220px', 'a', 'bottom'],
+  ['line to line from right to left', 'ids=abcd&css=display:inline-block;width:80px;height:120px&list=width:220px;direction:rtl', 'a', 'bottom'],
+  ['line to line at the right', 'ids=abcd&css=display:inline-block;width:80px;height:40px&list=width:200px;text-align:right', 'd', 'right'],
+  ['column to column', 'ids=abcd&css=width:80px;height:40px&list=display:grid;grid-template-rows:auto auto;grid-auto-flow:column;justify-content:start;width:300px', 'd', 'right'],
+  ['bottom to top with only this item', 'ids=a&list=display:flex;flex-direction:column-reverse', 'a', 'top'],
 ] as const) {
   test(`going past the ${edge} of a list that runs from ${name} still cancels the move of ${id}`, async ({ page }) => {
     const errors = await openVanilla(page, `case=list&${query}`);
@@ -370,9 +374,9 @@ for (const [name, query, id, edge] of [
   });
 }
 
-for (const style of ['direction:rtl', 'flex-direction:row-reverse']) {
+for (const style of ['row&list=direction:rtl', 'row&list=flex-direction:row-reverse', 'css=display:inline-block;width:80px&list=direction:rtl']) {
   test(`going past another list with one item and ${style} still cancels the move`, async ({ page }) => {
-    const errors = await openVanilla(page, `case=list&above&row&ids=a&list=${style};margin-top:60px`);
+    const errors = await openVanilla(page, `case=list&above&ids=a&${style};margin-top:60px`);
     await beginDrag(page, 'above', 'x');
     const list = page.locator('[data-comins-sortable-area="list"]');
     const box = (await list.boundingBox())!;
@@ -386,6 +390,8 @@ for (const style of ['direction:rtl', 'flex-direction:row-reverse']) {
     await page.mouse.up();
     await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
     expect(await domIds(page, 'list')).toEqual(['a']);
+    expect(await domIds(page, 'above')).toEqual(['x', 'y']);
+    await expect(page.locator(markers)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 }

@@ -99,6 +99,7 @@ export function createVueAreaLifecycle<T>(options: {
         disposeRegistration();
         register();
         appliedKey = rememberItemKey(keyUse(props));
+        keyRefused = false;
         return;
       }
       const previousReader = readItemId;
@@ -121,13 +122,13 @@ export function createVueAreaLifecycle<T>(options: {
             throw error;
           }
           registeredOptions = nextOptions;
-          if (keyChanged) keyRefused = false;
         } else if (nextOptions.animation !== false && nextOptions.animation !== undefined) {
           ensureController().refreshArea?.(props.areaId);
         }
       }
       register();
       appliedKey = rememberItemKey(keyUse(props));
+      keyRefused = false;
     },
     setElement(nextElement) {
       if (element === nextElement) return;

@@ -538,6 +538,15 @@ for (const inline of [true, false]) test(`Vue reports an item key change that du
   assert.throws(() => updateTodo((item) => item.code, true), hasCode('DUPLICATE_ITEM_ID'));
   updateDone('code');
   updateDone('id');
+  // Going back to the applied key ends the extra checks: equal IDs do not read the group again.
+  updateTodo('id');
+  assert.throws(() => updateTodo('code'), hasCode('DUPLICATE_ITEM_ID'));
+  updateTodo('id');
+  const reads: string[] = [];
+  updateDone((item) => { reads.push(item.id); return item.id; });
+  reads.length = 0;
+  updateTodo((item) => item.id);
+  assert.deepEqual(reads, []);
   updateTodo((item) => item.id);
   controller.destroy();
 });
