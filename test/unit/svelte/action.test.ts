@@ -751,11 +751,11 @@ function keyedAreas(platform: ReturnType<typeof fakePlatform>, group: () => stri
   const mount = (areaId: string, items: readonly Keyed[]) => {
     const element = fakeElement('DIV', { ownerDocument: platform.document });
     items.forEach(() => element.appendChild(item()));
-    const next = (nextItems: readonly Keyed[], itemKey: 'id' | 'code' | ((value: Keyed) => string)) => ({
-      scope, areaId, items: nextItems, itemKey, group: group(), onItemsChange: () => undefined,
+    const next = (nextItems: readonly Keyed[], itemKey: 'id' | 'code' | ((value: Keyed) => string), nextAreaId = areaId) => ({
+      scope, areaId: nextAreaId, items: nextItems, itemKey, group: group(), onItemsChange: () => undefined,
     });
     const action = sortable<Keyed>(element as unknown as HTMLElement, next(items, (value) => value.id));
-    return { element, item, update: (nextItems: readonly Keyed[], itemKey: Parameters<typeof next>[1]) => action.update(next(nextItems, itemKey)) };
+    return { element, item, update: (...args: Parameters<typeof next>) => action.update(next(...args)) };
   };
   return { scope, mount };
 }
@@ -770,14 +770,21 @@ for (const inline of [true, false]) test(`changing the item key to a field with 
   scope.destroy();
 });
 
-test('a refused item key is refused again for new item objects', () => {
+for (const areaId of ['todo', 'renamed']) test(`a refused item key is refused again for new item objects (${areaId})`, () => {
   const { scope, mount } = keyedAreas(fakePlatform());
   const items = [{ id: 'a', code: 'x' }];
   const todo = mount('todo', items);
-  mount('done', [{ id: 'x', code: 'y' }]);
-  assert.throws(() => todo.update(items, (value) => value.code), { code: 'DUPLICATE_ITEM_ID' });
+  const others = [{ id: 'x', code: 'y' }];
+  const done = mount('done', others);
+  assert.throws(() => todo.update(items, (value) => value.code, areaId), { code: 'DUPLICATE_ITEM_ID' });
   assert.throws(() => todo.update([{ ...items[0]! }], (value) => value.code), { code: 'DUPLICATE_ITEM_ID' });
   todo.update(items, (value) => value.id);
+  // An accepted key ends the extra checks: equal IDs do not read the group again.
+  const reads: string[] = [];
+  done.update(others, (value) => { reads.push(value.id); return value.id; });
+  reads.length = 0;
+  todo.update([{ ...items[0]! }], (value) => value.id);
+  assert.deepEqual(reads, []);
   scope.destroy();
 });
 

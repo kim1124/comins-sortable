@@ -1890,7 +1890,17 @@ function locateDestination(
     const rendered = elements
       .map((element, index) => ({ index, geometry: { id: '', rect: rectFor(element) } }))
       .filter(({ geometry }) => isRendered(geometry.rect));
-    const direction = directionFor(area, rendered.map(({ geometry }) => geometry));
+    // The placeholder shows the place of the dragged item, so the layout is known only with it.
+    const placeholder = dragging.feedback?.placeholder;
+    if (placeholder == null || !area.element.contains(placeholder)) return null;
+    const line = rendered.map(({ geometry }) => geometry);
+    let next = placeholder.nextSibling;
+    while (next !== null && !rendered.some(({ index }) => elements[index] === next)) next = next.nextSibling;
+    const place = rendered.findIndex(({ index }) => elements[index] === next);
+    line.splice(place < 0 ? line.length : place, 0, { id: '', rect: placeholder.getBoundingClientRect() });
+    // One item alone does not show in which direction the list runs.
+    if (line.length < 2) return null;
+    const direction = resolveDirection(area.options.direction, line);
     if (direction === 'grid') return null;
     const { clientX: x, clientY: y } = pointer;
     const { left, right, top, bottom } = rectFor(area.element);
@@ -1904,30 +1914,16 @@ function locateDestination(
     const first = rendered[0];
     const last = rendered[rendered.length - 1];
     // Only a single line of items in document order has its first and last item at the ends.
-    const isInOneLine = rendered.every((item, at) => {
+    const isInOneLine = line.every(({ rect }, at) => {
       if (at === 0) return true;
-      const { rect } = item.geometry;
-      const { rect: before } = rendered[at - 1]!.geometry;
+      const { rect: before } = line[at - 1]!;
       return direction === 'vertical'
         ? rect.top > before.top && rect.left < before.right && before.left < rect.right
         : rect.left > before.left && rect.top < before.bottom && before.top < rect.bottom;
     });
     if (!isInOneLine) return null;
-    const { display, flexDirection, flexWrap, direction: textDirection } = window.getComputedStyle(area.element);
-    const flex = display.includes('flex') ? flexDirection : '';
-    if (flex !== '' && flexWrap !== 'nowrap') return null;
-    // Fewer than two items do not show in which direction the list runs.
-    if (rendered.length < 2) {
-      const runsSideways = flex === ''
-        ? direction === 'horizontal' || (
-          first !== undefined && window.getComputedStyle(elements[first.index]!).display.startsWith('inline')
-        )
-        : flex.startsWith('row');
-      const isReversed = runsSideways
-        ? (textDirection === 'rtl') !== (flex === 'row-reverse')
-        : flex === 'column-reverse';
-      if (isReversed) return null;
-    }
+    const { display, flexWrap } = window.getComputedStyle(area.element);
+    if (display.includes('flex') && flexWrap !== 'nowrap') return null;
     if (isScrolledContent(area.element, window) || createsNestedCycle(dragging, area, areas)) return null;
     // Without a visible item in between, hidden items do not change their order either.
     const isAlreadyThere = !rendered.some((item) => (

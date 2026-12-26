@@ -226,6 +226,7 @@ function transition<T>(
   } catch (error) {
     candidateRegistration?.unregister();
     if (createdCandidate && candidateScope !== previousScope) candidateScope.destroy();
+    if (itemKeyChanged(state.appliedKey, nextOptions)) state.keyRefused = true;
     state.options = previousOptions;
     state.scope = previousScope;
     state.ownsScope = previousOwnsScope;

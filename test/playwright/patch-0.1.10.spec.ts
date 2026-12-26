@@ -352,7 +352,13 @@ for (const [name, query, id, edge] of [
   ['line to line from right to left', 'ids=abcd&css=display:inline-block;width:80px;height:120px&list=width:220px;direction:rtl', 'a', 'bottom'],
   ['line to line at the right', 'ids=abcd&css=display:inline-block;width:80px;height:40px&list=width:200px;text-align:right', 'd', 'right'],
   ['column to column', 'ids=abcd&css=width:80px;height:40px&list=display:grid;grid-template-rows:auto auto;grid-auto-flow:column;justify-content:start;width:300px', 'd', 'right'],
+  ['column to column', 'ids=abcd&css=width:80px;height:40px&list=display:grid;grid-template-rows:auto auto;grid-auto-flow:column;justify-content:start;width:300px', 'd', 'bottom'],
+  ['line to line with one item left on each', 'ids=abc&css=display:inline-block;width:80px;height:40px&list=width:200px', 'b', 'top'],
+  ['line to line with one item left on each', 'ids=abc&css=display:inline-block;width:80px;height:40px&list=width:200px', 'b', 'bottom'],
+  ['line to line in a grid', 'ids=abc&css=width:80px;height:40px&list=display:grid;grid-template-columns:80px 80px;width:200px', 'b', 'bottom'],
+  ['line to line around the center', 'ids=abc&css=display:inline-block;width:80px;height:40px&list=width:200px;text-align:center', 'a', 'bottom'],
   ['bottom to top with only this item', 'ids=a&list=display:flex;flex-direction:column-reverse', 'a', 'top'],
+  ['right to left with only this item', 'ids=a&css=display:inline-block;width:80px&list=direction:rtl', 'a', 'top'],
 ] as const) {
   test(`going past the ${edge} of a list that runs from ${name} still cancels the move of ${id}`, async ({ page }) => {
     const errors = await openVanilla(page, `case=list&${query}`);
@@ -378,7 +384,8 @@ for (const [name, query, id, edge] of [
   });
 }
 
-for (const style of ['row&list=direction:rtl', 'row&list=flex-direction:row-reverse', 'css=display:inline-block;width:80px&list=direction:rtl']) {
+for (const style of ['row&list=direction:rtl', 'row&list=flex-direction:row-reverse', 'css=display:inline-block;width:80px&list=direction:rtl',
+  'css=width:80px&list=display:grid;grid-auto-flow:column;direction:rtl', 'row&list=']) {
   test(`going past another list with one item and ${style} still cancels the move`, async ({ page }) => {
     const errors = await openVanilla(page, `case=list&above&ids=a&${style};margin-top:60px`);
     await beginDrag(page, 'above', 'x');
@@ -399,6 +406,25 @@ for (const style of ['row&list=direction:rtl', 'row&list=flex-direction:row-reve
     expect(errors).toEqual([]);
   });
 }
+
+test('going past another list whose placeholder is on a second line still cancels the move', async ({ page }) => {
+  const errors = await openVanilla(page, 'case=list&above&ids=ab&css=display:inline-block;width:80px;height:40px&list=width:200px;margin-top:60px');
+  await beginDrag(page, 'above', 'x');
+  const box = (await page.locator('[data-comins-sortable-area="list"]').boundingBox())!;
+  const b = (await item(page, 'list', 'b').boundingBox())!;
+  await page.mouse.move(b.x + b.width - 4, b.y + b.height / 2, { steps: 4 });
+  await waitForFrameworkRender(page);
+  const lines = () => page.locator('[data-comins-sortable-area="list"] > :not([data-comins-sortable-dragging])')
+    .evaluateAll((elements) => new Set(elements.map((element) => Math.round(element.getBoundingClientRect().top))).size);
+  await expect.poll(lines).toBe(2);
+  await page.mouse.move(box.x + box.width + 5, (await item(page, 'list', 'a').boundingBox())!.y + 20);
+  await waitForFrameworkRender(page);
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
+  expect(await domIds(page, 'list')).toEqual(['a', 'b']);
+  expect(await domIds(page, 'above')).toEqual(['x', 'y']);
+  expect(errors).toEqual([]);
+});
 
 test('a placeholder follows the display that the application sets for each area', async ({ page }) => {
   await openVanilla(page, new URLSearchParams({ case: 'list', tag: 'a', css: 'display: block; padding: 12px;', above: 'display: grid;' }).toString());
