@@ -92,15 +92,31 @@ test('a column moves while the pointer is over the card list of another column',
   fixture.scope.destroy();
 });
 
-test('an outer accept is not asked about an item that stays in a nested area', () => {
-  let asked = 0;
-  const fixture = boardFixture({ cardsGroup: 'columns', board: { accept: () => { asked += 1; return false; } } });
-  fixture.drag(fixture.cardLists.todo!, fixture.cards.a!, { clientX: 10, clientY: 115 },
-    [fixture.cards.b!, fixture.cardLists.todo!, fixture.columns.todo!, fixture.board]);
-  assert.deepEqual(fixture.changes[0]?.orders, [{ areaId: 'todo', itemIds: ['b', 'a'] }]);
-  assert.equal(asked, 0);
-  fixture.scope.destroy();
-});
+for (const [name, group, takes, accept, moved] of [
+  ['whose group takes the card and accepts it', 'columns', undefined, true, true],
+  ['whose group takes the card but refuses it', 'columns', undefined, false, false],
+  ['whose put takes the card but whose accept refuses it', 'cards', true, false, false],
+  ['whose put does not take the card', 'columns', false, false, true],
+  ['of another group', 'cards', undefined, false, true],
+] as const) {
+  test(`a card in a nested list ${moved ? 'moves' : 'stays'} below an outer area ${name}`, () => {
+    let asked = 0;
+    const fixture = boardFixture({
+      cardsGroup: group,
+      board: {
+        ...(takes === undefined ? {} : { group: { name: 'columns', put: takes } }),
+        accept: () => { asked += 1; return accept; },
+      },
+    });
+    fixture.drag(fixture.cardLists.todo!, fixture.cards.a!, { clientX: 10, clientY: 115 },
+      [fixture.cards.b!, fixture.cardLists.todo!, fixture.columns.todo!, fixture.board]);
+    if (moved) assert.deepEqual(fixture.changes[0]?.orders, [{ areaId: 'todo', itemIds: ['b', 'a'] }]);
+    else assert.deepEqual([fixture.changes, fixture.results[0]?.reason], [[], 'not-accepted']);
+    // The accept of an area whose group does not take the item is not asked.
+    assert.equal(asked > 0, !moved || accept);
+    fixture.scope.destroy();
+  });
+}
 
 test('a disabled outer area still stops sorting in its nested areas', () => {
   const fixture = boardFixture({ board: { disabled: true } });

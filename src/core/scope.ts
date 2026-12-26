@@ -1837,7 +1837,8 @@ function locateDestination(
   for (const area of directAreas) {
     const nestedCycle = createsNestedCycle(dragging, area, areas);
     // Hits run from the innermost area outward. Once a nested area accepts the item,
-    // the areas around it are not destinations, so only a disabled one can stop it.
+    // an area around it whose group does not take the item is not a destination. One whose
+    // group takes it can still refuse the drop, as can a disabled one.
     const enclosesAccepted = acceptedAreas.some((inner) => area.element.contains(inner.element));
     // While a column moves over another column's cards, the card list is content of
     // that column rather than a competing destination. A list whose group takes the
@@ -1864,7 +1865,7 @@ function locateDestination(
     if (area.options.disabled) {
       return { rejection: 'disabled', rejectionTarget: area.element };
     }
-    if (enclosesAccepted) continue;
+    if (enclosesAccepted && !groupTakes(area)) continue;
     if (!acceptsArea(area)) {
       return { rejection: 'not-accepted', rejectionTarget: area.element };
     }
