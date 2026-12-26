@@ -478,6 +478,27 @@ for (const [selected, dragged, edge] of [['b', 'c', 'top'], ['c', 'a', 'right']]
   });
 }
 
+async function expectTwoLines(page: Page): Promise<void> {
+  expect(await page.locator('[data-comins-sortable-area="list"] > *').evaluateAll((elements) => {
+    const [first, last] = [elements[0]!, elements[elements.length - 1]!].map((element) => element.getBoundingClientRect());
+    return last!.top >= first!.top + 10;
+  })).toBe(true);
+}
+
+test('going past the end of two lines of inline items still cancels the move', async ({ page }) => {
+  const errors = await openVanilla(page, 'case=list&ids=abc&tag=span&css=display:inline;padding:0 40px&list=display:block;word-break:break-all;width:220px');
+  await expectTwoLines(page);
+  await beginDrag(page, 'list', 'b');
+  const box = (await page.locator('[data-comins-sortable-area="list"]').boundingBox())!;
+  await page.mouse.move(box.x + box.width + 5, box.y + 20);
+  await waitForFrameworkRender(page);
+  await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
+  expect(await domIds(page, 'list')).toEqual(['a', 'b', 'c']);
+  await expect(page.locator(markers)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('going past the end of a list still cancels the move of all its visible items', async ({ page }) => {
   const errors = await openVanilla(page, 'case=list&multi&ids=ahb&hidden=h');
   for (const id of ['b', 'a']) await item(page, 'list', id).click({ modifiers: ['ControlOrMeta'] });
@@ -488,19 +509,26 @@ test('going past the end of a list still cancels the move of all its visible ite
   await page.mouse.up();
   await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
   expect(await domIds(page, 'list')).toEqual(['a', 'h', 'b']);
+  await expect(page.locator(markers)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
-test('going past the end of two columns with an SVG item still cancels the move', async ({ page }) => {
-  const errors = await openVanilla(page, 'case=list&ids=ab&css=width:80px;height:40px&list=display:grid;grid-template-columns:80px 80px;width:200px');
+for (const [id, layout, edge] of [
+  ['a', 'css=width:80px;height:40px&list=display:grid;grid-template-columns:80px 80px;width:200px', 'bottom'],
+  ['s', 'css=display:inline-block;width:80px;height:40px;padding:0&list=width:190px', 'right'],
+] as const) test(`going past the end of two lines with an SVG item still cancels the move of ${id}`, async ({ page }) => {
+  const errors = await openVanilla(page, `case=list&ids=ab&${layout}`);
   await item(page, 'list', 'a').evaluate((first) => first.insertAdjacentHTML('afterend', '<svg data-sortable-id="s" width="80" height="40"></svg>'));
-  await beginDrag(page, 'list', 'a');
+  await expectTwoLines(page);
+  await beginDrag(page, 'list', id);
   const box = (await page.locator('[data-comins-sortable-area="list"]').boundingBox())!;
-  await page.mouse.move(box.x + 40, box.y + box.height + 5);
+  if (edge === 'bottom') await page.mouse.move(box.x + 40, box.y + box.height + 5);
+  else await page.mouse.move(box.x + box.width + 5, box.y + 20);
   await waitForFrameworkRender(page);
   await page.mouse.up();
   await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
   expect(await domIds(page, 'list')).toEqual(['a', 's', 'b']);
+  await expect(page.locator(markers)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

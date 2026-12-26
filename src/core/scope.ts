@@ -1886,8 +1886,9 @@ function locateDestination(
     while (next !== null && !line.some((element) => element === next)) next = next.nextSibling;
     const place = line.findIndex((element) => element === next);
     line.splice(place < 0 ? line.length : place, 0, placeholder);
-    // SVG elements have no offsets.
+    // SVG elements have no offsets, and an inline placeholder does not keep the item's space.
     if (line.some((element) => !('offsetTop' in element))) return null;
+    if (window.getComputedStyle(placeholder).display === 'inline') return null;
     // Unlike client rectangles, offsets leave out the transforms of a running animation.
     const boxes = (line as HTMLElement[])
       .map(({ offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height }) => (
