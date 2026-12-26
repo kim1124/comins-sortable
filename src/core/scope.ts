@@ -409,9 +409,10 @@ export function createSortableScopeInternal(
     if (dragClick !== 'held' || event.pointerId === dragPointerId) dragClick = null;
   };
 
-  // Space clicks when it goes up, and it can go down before the drag ends.
   const forgetDragClickOnKey = (event: KeyboardEvent): void => {
-    if (attempt === null && dragClick !== 'held' && (event.key === 'Enter' || event.key === ' ')) {
+    // Space clicks when it goes up, and it can go down before the drag ends.
+    const clicks = event.key === ' ' || (event.key === 'Enter' && event.type !== 'keyup');
+    if (attempt === null && dragClick !== 'held' && clicks) {
       dragClick = null;
     }
   };
@@ -1902,11 +1903,22 @@ function locateDestination(
     const last = rendered[rendered.length - 1];
     // In a reversed or right-to-left list the first item is at the other end, and a list
     // that wraps has an end on every line.
-    const startOf = ({ geometry: { rect } }: (typeof rendered)[number]): number => (
-      direction === 'vertical' ? rect.top : rect.left
-    );
-    if (rendered.some((item, at) => at > 0 && startOf(item) < startOf(rendered[at - 1]!))) return null;
-    if (rendered.length === 1 && isReversedList(area.element, direction, window)) return null;
+    const isInOneLine = rendered.every((item, at) => {
+      if (at === 0) return true;
+      const { rect } = item.geometry;
+      const { rect: before } = rendered[at - 1]!.geometry;
+      if (direction === 'horizontal') return rect.left >= before.left;
+      return rect.top >= before.top && !(rect.left >= before.right && rect.top < before.bottom);
+    });
+    if (!isInOneLine) return null;
+    const { display, flexDirection, flexWrap, direction: textDirection } = window.getComputedStyle(area.element);
+    const flex = display.includes('flex') ? flexDirection : '';
+    if (flex !== '' && flexWrap !== 'nowrap') return null;
+    // The place of a single item does not show in which direction the list runs.
+    const isReversed = flex.startsWith('row') || (flex === '' && direction === 'horizontal')
+      ? (textDirection === 'rtl') !== (flex === 'row-reverse')
+      : flex === 'column-reverse';
+    if (rendered.length === 1 && isReversed) return null;
     if (isScrolledContent(area.element, window) || createsNestedCycle(dragging, area, areas)) return null;
     // Without a visible item in between, hidden items do not change their order either.
     const isAlreadyThere = !rendered.some((item) => (
@@ -1978,14 +1990,6 @@ function isScrolledContent(element: Element, window: Window): boolean {
     if (overflowX !== 'visible' || overflowY !== 'visible') return true;
   }
   return false;
-}
-
-/** Whether the items of the area run from its end to its start. */
-function isReversedList(element: Element, direction: 'vertical' | 'horizontal', window: Window): boolean {
-  const style = window.getComputedStyle(element);
-  const flex = style.display.includes('flex') ? style.flexDirection : '';
-  if (direction === 'vertical') return flex === 'column-reverse';
-  return (style.direction === 'rtl') !== (flex === 'row-reverse');
 }
 
 function isRendered(rect: RectSnapshot): boolean {

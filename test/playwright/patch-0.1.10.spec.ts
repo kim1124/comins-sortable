@@ -179,8 +179,8 @@ for (const [query, time] of [
     ['a variable of which the application changes one part', '--gap: 6px; margin: var(--gap);', { marginBottom: '12px' }, { computed: '6px 6px 12px', marginBottom: '12px' }],
     ['a shorthand that the application replaces', 'margin: 0px 8px; transition: transform 2s linear;', { margin: '0px 5px', transition: 'opacity 2s' }, { margin: '0px 5px', transition: 'opacity 2s' }],
     ['a shorthand that the application turns off', 'margin: 8px; transition: transform 2s linear;', { margin: '0px', transition: 'none' }, { margin: '0px', transition: 'none' }],
-    ['a delayed shorthand that the application replaces without a delay', 'transition: transform 2s linear 1s;', { transition: 'opacity 2s linear 0ms' }, { transition: 'opacity 2s linear', transitionDelay: '0ms' }],
-    ['a shorthand that the application replaces without a duration', 'transition: transform 2s linear 1s;', { transition: 'opacity 0ms' }, { transitionProperty: 'opacity', transitionDuration: '0ms', transitionDelay: '0s' }],
+    ['a delayed shorthand that the application replaces without a delay', 'transition: transform 2s linear 1s;', { transition: 'opacity 2s linear 0ms' }, { transitionProperty: 'opacity', transitionDuration: '2s', transitionDelay: '0s' }],
+    ['a shorthand that the application replaces without a duration', 'transition: transform 2s linear 1s;', { transition: 'opacity 0ms' }, { transitionProperty: 'opacity', transitionDuration: '0s', transitionDelay: '0s' }],
     ['nothing until the application writes a shorthand', '', { margin: '0px', transition: 'opacity 2s' }, { margin: '0px', transition: 'opacity 2s' }],
     ['a shorthand that the application removes', '--gap: 6px; margin: var(--gap); transition: opacity 2s;', { margin: '', transition: '' }, { margin: '', marginTop: '', transition: '', transitionDuration: '' }],
     ['a shorthand that the application replaces with a variable', '--gap: 6px; margin: 8px;', { margin: 'var(--gap)' }, { margin: 'var(--gap)' }],
@@ -201,7 +201,8 @@ for (const [query, time] of [
       expect(errors).toEqual([]);
       expect(await source.evaluate((element, names) => Object.fromEntries(names.map((property) => [
         property,
-        property === 'computed' ? getComputedStyle(element).margin : (element as HTMLElement).style[property as 'margin'],
+        // Browsers keep or change the unit of a zero time.
+        property === 'computed' ? getComputedStyle(element).margin : (element as HTMLElement).style[property as 'margin'].replace(/^0ms$/, '0s'),
       ])), Object.keys(after))).toEqual(after);
     });
   }
@@ -343,6 +344,9 @@ for (const [name, query, id, edge] of [
   ['right to left', 'row&ids=ab&list=direction:rtl', 'a', 'right'],
   ['right to left', 'row&ids=ab&list=direction:rtl', 'b', 'left'],
   ['line to line', 'row&list=flex-wrap:wrap;width:300px', 'c', 'right'],
+  ['line to line with one item left on the last', 'row&ids=abc&list=flex-wrap:wrap;width:230px', 'c', 'right'],
+  ['line to line with one item each', 'row&ids=abc&list=flex-wrap:wrap;width:150px', 'a', 'bottom'],
+  ['line to line among tall inline blocks', 'ids=abcd&css=display:inline-block;width:80px;height:120px&list=width:220px', 'a', 'bottom'],
 ] as const) {
   test(`going past the ${edge} of a list that runs from ${name} still cancels the move of ${id}`, async ({ page }) => {
     const errors = await openVanilla(page, `case=list&${query}`);
@@ -362,6 +366,26 @@ for (const [name, query, id, edge] of [
     await page.mouse.up();
     await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
     expect(await domIds(page, 'list')).toEqual(ids);
+    expect(errors).toEqual([]);
+  });
+}
+
+for (const style of ['direction:rtl', 'flex-direction:row-reverse']) {
+  test(`going past another list with one item and ${style} still cancels the move`, async ({ page }) => {
+    const errors = await openVanilla(page, `case=list&above&row&ids=a&list=${style};margin-top:60px`);
+    await beginDrag(page, 'above', 'x');
+    const list = page.locator('[data-comins-sortable-area="list"]');
+    const box = (await list.boundingBox())!;
+    const x = box.x + box.width / 2;
+    await page.mouse.move(x, box.y + box.height / 2, { steps: 4 });
+    await waitForFrameworkRender(page);
+    await expect(page.locator('[data-comins-sortable-area="list"] > [data-comins-sortable-placeholder]')).toBeVisible();
+    // The first list got shorter, so this one moved up.
+    await page.mouse.move(x, (await list.boundingBox())!.y - 5);
+    await waitForFrameworkRender(page);
+    await page.mouse.up();
+    await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
+    expect(await domIds(page, 'list')).toEqual(['a']);
     expect(errors).toEqual([]);
   });
 }

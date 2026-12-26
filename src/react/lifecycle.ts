@@ -65,6 +65,7 @@ export function createReactAreaLifecycle<T>(options: {
   let registeredOptions: SortableAreaOptions | null = null;
   // After a refused update the registration still has the previous key, but the new items.
   let refused: { itemKey: ItemKey<T>; applied: ItemKey<T> } | null = null;
+  let keyRefused = false;
   const readableProps = (): ReactAreaLifecycleProps<T> => (
     refused?.itemKey === props.itemKey ? { ...props, itemKey: refused.applied } : props
   );
@@ -107,7 +108,9 @@ export function createReactAreaLifecycle<T>(options: {
     update(nextProps) {
       const areaChanged = appliedProps.areaId !== nextProps.areaId;
       const itemsChanged = appliedProps.items !== nextProps.items;
-      const keyChanged = itemKeyChanged(appliedProps, nextProps);
+      // New item objects cannot be compared, so a refused key is checked until one is accepted.
+      const keyChanged = itemKeyChanged(appliedProps, nextProps)
+        || (keyRefused && appliedProps.itemKey !== nextProps.itemKey);
       const previousProps = appliedProps;
       refused = null;
       props = nextProps;
@@ -127,11 +130,15 @@ export function createReactAreaLifecycle<T>(options: {
             ensureController().updateArea(props.areaId, nextOptions);
           } catch (error) {
             readItemId = previousReader;
-            if (keyChanged) refused = { itemKey: nextProps.itemKey, applied: previousProps.itemKey };
+            if (keyChanged) {
+              refused = { itemKey: nextProps.itemKey, applied: previousProps.itemKey };
+              keyRefused = true;
+            }
             appliedProps = previousProps;
             throw error;
           }
           registeredOptions = nextOptions;
+          if (keyChanged) keyRefused = false;
         } else if (itemsChanged && nextOptions.animation !== false && nextOptions.animation !== undefined) {
           const currentController = ensureController();
           currentController.refreshArea?.(props.areaId);

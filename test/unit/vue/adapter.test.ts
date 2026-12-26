@@ -519,8 +519,9 @@ for (const inline of [true, false]) test(`Vue reports an item key change that du
     if (!inline) props.group = 'tasks';
     const lifecycle = createVueAreaLifecycle<Keyed>({ controller, props: () => props, emitModelValue: () => undefined });
     lifecycle.setElement(element as unknown as HTMLElement);
-    return (itemKey: typeof props.itemKey) => {
+    return (itemKey: typeof props.itemKey, copy = false) => {
       props.itemKey = itemKey;
+      if (copy) props.modelValue = modelValue.map((item) => ({ ...item }));
       if (inline) props.group = { name: 'tasks' };
       lifecycle.update(props);
     };
@@ -531,7 +532,10 @@ for (const inline of [true, false]) test(`Vue reports an item key change that du
   assert.throws(() => updateTodo('code'), hasCode('DUPLICATE_ITEM_ID'));
   updateDone('code');
   updateDone('id');
+  updateTodo((item) => item.id);
   assert.throws(() => updateTodo((item) => item.code), hasCode('DUPLICATE_ITEM_ID'));
+  // New item objects cannot be compared with the previous ones, but the key was refused.
+  assert.throws(() => updateTodo((item) => item.code, true), hasCode('DUPLICATE_ITEM_ID'));
   updateDone('code');
   updateDone('id');
   updateTodo((item) => item.id);

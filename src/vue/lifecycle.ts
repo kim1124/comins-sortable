@@ -61,6 +61,7 @@ export function createVueAreaLifecycle<T>(options: {
   let registeredOptions: SortableAreaOptions | null = null;
   // After a refused update the registration still has the previous key, but the new items.
   let refused: { itemKey: ItemKey<T>; applied: ItemKey<T> } | null = null;
+  let keyRefused = false;
   const readableProps = (): VueAreaLifecycleProps<T> => (
     refused?.itemKey === props.itemKey ? { ...props, itemKey: refused.applied } : props
   );
@@ -101,7 +102,9 @@ export function createVueAreaLifecycle<T>(options: {
         return;
       }
       const previousReader = readItemId;
-      const keyChanged = itemKeyChanged(appliedKey, keyUse(props));
+      // New item objects cannot be compared, so a refused key is checked until one is accepted.
+      const keyChanged = itemKeyChanged(appliedKey, keyUse(props))
+        || (keyRefused && appliedKey.itemKey !== props.itemKey);
       // Core validates IDs only when the reader changes, so replace it with the key.
       if (keyChanged) readItemId = createReader();
       const nextOptions = areaOptions(props, readItemId);
@@ -111,10 +114,14 @@ export function createVueAreaLifecycle<T>(options: {
             ensureController().updateArea(props.areaId, nextOptions);
           } catch (error) {
             readItemId = previousReader;
-            if (keyChanged) refused = { itemKey: props.itemKey, applied: appliedKey.itemKey };
+            if (keyChanged) {
+              refused = { itemKey: props.itemKey, applied: appliedKey.itemKey };
+              keyRefused = true;
+            }
             throw error;
           }
           registeredOptions = nextOptions;
+          if (keyChanged) keyRefused = false;
         } else if (nextOptions.animation !== false && nextOptions.animation !== undefined) {
           ensureController().refreshArea?.(props.areaId);
         }

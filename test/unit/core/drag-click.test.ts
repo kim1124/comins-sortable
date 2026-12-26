@@ -65,8 +65,16 @@ test('a key that goes down during a drag and up after it keeps its click', () =>
   fixture.begin('todo', 0);
   fixture.area('todo').dispatch('keydown', { key: ' ' });
   fixture.release();
-  fixture.area('todo').dispatch('keyup', { key: ' ' });
+  fixture.area('todo').dispatch('keyup', { type: 'keyup', key: ' ' });
   assert.equal(clickStopped(fixture, { detail: 0, pointerId: -1 }), false);
+  fixture.scope.destroy();
+});
+
+test('releasing Enter does not end the guard, because it clicks when it goes down', () => {
+  const fixture = scopeFixture();
+  fixture.drop('todo', 0, 'todo', 1);
+  fixture.area('todo').dispatch('keyup', { type: 'keyup', key: 'Enter' });
+  assert.equal(clickStopped(fixture), true);
   fixture.scope.destroy();
 });
 

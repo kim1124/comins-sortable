@@ -839,8 +839,8 @@ for (const inline of [true, false]) test(`React reports an item key change that 
     });
     const lifecycle = createReactAreaLifecycle<Keyed>({ controller, props: props('id') });
     lifecycle.setElement(areaElement(element));
-    return (itemKey: Parameters<typeof props>[0]) => {
-      const next = props(itemKey);
+    return (itemKey: Parameters<typeof props>[0], copy = false) => {
+      const next = { ...props(itemKey), ...(copy ? { items: items.map((item) => ({ ...item })) } : {}) };
       lifecycle.sync(next);
       lifecycle.update(next);
     };
@@ -851,7 +851,10 @@ for (const inline of [true, false]) test(`React reports an item key change that 
   assert.throws(() => updateTodo('code'), hasCode('DUPLICATE_ITEM_ID'));
   updateDone('code');
   updateDone('id');
+  updateTodo((item) => item.id);
   assert.throws(() => updateTodo((item) => item.code), hasCode('DUPLICATE_ITEM_ID'));
+  // New item objects cannot be compared with the previous ones, but the key was refused.
+  assert.throws(() => updateTodo((item) => item.code, true), hasCode('DUPLICATE_ITEM_ID'));
   updateDone('code');
   updateDone('id');
   updateTodo((item) => item.id);
