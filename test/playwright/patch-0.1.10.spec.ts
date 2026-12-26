@@ -478,6 +478,18 @@ for (const [selected, dragged, edge] of [['b', 'c', 'top'], ['c', 'a', 'right']]
   });
 }
 
+test('an SVG item that is shown as a block drops past the end of a list', async ({ page }) => {
+  const errors = await openVanilla(page, 'case=list&ids=ab');
+  await page.addStyleTag({ content: 'svg { display: block }' });
+  await item(page, 'list', 'a').evaluate((first) => first.insertAdjacentHTML('beforebegin', '<svg data-sortable-id="s" width="80" height="40"></svg>'));
+  await beginDrag(page, 'list', 's');
+  const box = (await page.locator('[data-comins-sortable-area="list"]').boundingBox())!;
+  await page.mouse.move(box.x + 40, box.y + box.height + 5);
+  await waitForFrameworkRender(page);
+  await page.mouse.up();
+  await expectDrop(page, errors, 'list/s', { list: ['a', 'b', 's'] }, 'reorder');
+});
+
 async function expectTwoLines(page: Page): Promise<void> {
   expect(await page.locator('[data-comins-sortable-area="list"] > *').evaluateAll((elements) => {
     const [first, last] = [elements[0]!, elements[elements.length - 1]!].map((element) => element.getBoundingClientRect());
@@ -485,12 +497,16 @@ async function expectTwoLines(page: Page): Promise<void> {
   })).toBe(true);
 }
 
-test('going past the end of two lines of inline items still cancels the move', async ({ page }) => {
-  const errors = await openVanilla(page, 'case=list&ids=abc&tag=span&css=display:inline;padding:0 40px&list=display:block;word-break:break-all;width:220px');
+for (const [tag, edge] of [['span', 'right'], ['div', 'bottom'], ['div', 'top']] as const) test(`going past the ${edge} of two lines of inline ${tag} items still cancels the move`, async ({ page }) => {
+  const errors = await openVanilla(page, `case=list&ids=abc&tag=${tag}&css=display:inline;padding:0 40px&list=display:block;width:220px`);
+  // Lines break at the spaces between inline items.
+  await page.locator('[data-comins-sortable-area="list"]').evaluate((list) => { for (const child of Array.from(list.children)) child.after(' '); });
   await expectTwoLines(page);
   await beginDrag(page, 'list', 'b');
   const box = (await page.locator('[data-comins-sortable-area="list"]').boundingBox())!;
-  await page.mouse.move(box.x + box.width + 5, box.y + 20);
+  await page.mouse.move(...({
+    right: [box.x + box.width + 5, box.y + 20], bottom: [box.x + 40, box.y + box.height + 5], top: [box.x + 40, box.y - 5],
+  } as Record<string, [number, number]>)[edge]!);
   await waitForFrameworkRender(page);
   await page.mouse.up();
   await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);

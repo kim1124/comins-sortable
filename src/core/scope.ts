@@ -1886,9 +1886,10 @@ function locateDestination(
     while (next !== null && !line.some((element) => element === next)) next = next.nextSibling;
     const place = line.findIndex((element) => element === next);
     line.splice(place < 0 ? line.length : place, 0, placeholder);
-    // SVG elements have no offsets, and an inline placeholder does not keep the item's space.
-    if (line.some((element) => !('offsetTop' in element))) return null;
-    if (window.getComputedStyle(placeholder).display === 'inline') return null;
+    // SVG elements have no offsets, and a placeholder does not take the place of an inline item.
+    if (line.some((element) => (
+      !('offsetTop' in element) || window.getComputedStyle(element).display === 'inline'
+    ))) return null;
     // Unlike client rectangles, offsets leave out the transforms of a running animation.
     const boxes = (line as HTMLElement[])
       .map(({ offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height }) => (
@@ -1920,6 +1921,10 @@ function locateDestination(
     if (area === undefined || area.disposed || area.options.disabled) return null;
     // Within the source area a swap needs a target, and a copy shows no placeholder.
     if (area === dragging.sourceArea && (area.options.swap || dragging.transferMode === 'copy')) return null;
+    const { clientX: x, clientY: y } = pointer;
+    const { left, right, top, bottom } = rectFor(area.element);
+    // Leave before looking at every item when no end can be near.
+    if (Math.max(left - x, x - right, top - y, y - bottom) > LIST_END_DISTANCE) return null;
     const allElements = itemsFor(area);
     const elements = allElements.filter((element) => (
       area !== dragging.sourceArea || !dragging.sourceElements.includes(element)
@@ -1931,15 +1936,12 @@ function locateDestination(
     if (rendered.length === 0) return null;
     const direction = endsDirection(area, allElements);
     if (direction === null) return null;
-    const { clientX: x, clientY: y } = pointer;
-    const { left, right, top, bottom } = rectFor(area.element);
     const [position, start, end, isBeside] = direction === 'vertical'
       ? [y, top, bottom, x < left || x > right] as const
       : [x, left, right, y < top || y > bottom] as const;
     // Hit tests leave out the end edge itself, so a pointer exactly on it is past the end.
     const isPastStart = position < start;
     if (isBeside || (!isPastStart && position < end)) return null;
-    if ((isPastStart ? start - position : position - end) > LIST_END_DISTANCE) return null;
     const { display, flexWrap } = window.getComputedStyle(area.element);
     if (display.includes('flex') && flexWrap !== 'nowrap') return null;
     if (isScrolledContent(area.element, window) || createsNestedCycle(dragging, area, areas)) return null;
