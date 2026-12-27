@@ -117,7 +117,7 @@ source groups may enter. `disabled` blocks a source or destination area at
 runtime and cancels an active owner drag.
 
 Nested areas can use different groups, such as a board that sorts columns and a
-card list inside each column. In versions after 0.1.9, an inner area is passed
+card list inside each column. Since 0.1.10, an inner area is passed
 over when an area around it has the dragged item's group name, its own group name
 differs, and its `put` does not take the item. That outer area then handles the
 move. If the inner group takes the item, the move is still rejected when that

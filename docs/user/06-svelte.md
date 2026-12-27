@@ -33,7 +33,7 @@ the element is destroyed. Without a supplied scope it owns a private one-area
 scope. Use `createSortableScope` and pass the same `scope` to multiple actions
 for transfer, root lifecycle callbacks, or one atomic `onChange`.
 
-In versions after 0.1.9, options may be created inline on every update, including
+Since 0.1.10, options may be created inline on every update, including
 an `itemKey` function. A function that returns the same IDs is not treated as a
 change. If a changed `itemKey` gives existing items duplicate IDs, the update
 throws `DUPLICATE_ITEM_ID`. When the previous `itemKey` was a function, only item

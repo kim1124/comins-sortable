@@ -62,7 +62,7 @@ The [Playground GIF](../playground-preview.md) compares custom dotted and defaul
 dashed insertion markers, then shows rejection hiding the marker and outlining
 the target and dragged item. Use `auto-scroll` for scroll-boundary feedback.
 
-After 0.1.9, the placeholder is a block or an inline block like the item, unless
+Since 0.1.10, the placeholder is a block or an inline block like the item, unless
 `placeholder.className` sets another `display`.
 
 The placeholder does not copy consumer item data. It is removed on every drop,
@@ -89,7 +89,7 @@ items stay in their consumer-owned parent; completion/cancellation restores
 source styles and clears feedback. A move drag restores `boxSizing`, `display`,
 `height`, `left`, `margin`, `pointerEvents`, `position`, `top`, `transform`,
 `transition`, `width` and `zIndex`, including values that `onDragStart`, `onDrag`
-and `onInsertDragArea` write to the item. After 0.1.9, values that the application
+and `onInsertDragArea` write to the item. Since 0.1.10, values that the application
 writes at another time during the drag, such as in `onChange`, are kept. A value
 that equals the one of the drag, such as `pointerEvents: 'none'`, cannot be told
 apart and is restored; write it in `onAfterDrag` instead. Remove

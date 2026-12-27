@@ -88,10 +88,10 @@ the dragged source, and does not reclaim snapshot items (including the dragged s
 outside the affected areas. Feedback restores the source only while it remains
 in its original parent or the current placeholder destination. Owner-added items are preserved.
 
-## Clicks after a drag (after 0.1.9)
+## Clicks after a drag (since 0.1.10)
 
-A browser can send a `click` when the pointer is released after a drag. Versions
-after 0.1.9 stop that click before it reaches items, so a drag does not open a
+A browser can send a `click` when the pointer is released after a drag. Since
+0.1.10, sortable areas stop that click before it reaches items, so a drag does not open a
 link item or run an item click handler. This also applies when the item is
 dropped in its original position or the drag was cancelled with Escape.
 

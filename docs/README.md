@@ -1,13 +1,33 @@
 # Comins Sortable Documentation
 
 <!-- release-summary:start -->
-## 0.1.9 changes / 주요 변경
+## 0.1.10 changes / 주요 변경
 
-- Fix moved items and their descendants disappearing when a cross-area move rolls back in one tree updated with `updateArea` in React, Vue and Svelte.
+- Fix nested boards whose columns and cards use different groups: cards now sort and move inside a column, and columns can pass over cards.
+- Stop the click that a browser sends after a drag from opening links or running item click handlers.
+- Fix wrong insertion positions in lists that contain `display: none` items.
+- Fix errors when React and Svelte update several areas with options created on every render.
+- Keep item styles, focus and position values that the application changes during a drag.
+- Fix inline `margin` and `transition` values written for one side or part, such as `marginBottom`, being lost after a drag.
+- Fix the placeholder collapsing when a class makes an inline element such as a link a block, and taking a whole line among inline-block items.
+- Fix a move to the first or last place being cancelled when the pointer goes slightly past that end of a list.
+- Fix the first insertion position with `swapThreshold` in another area, and multi-drag selections left behind after a transfer.
+- Fix the Svelte action keeping the previous `item` selector when only that option changes.
 
-- React·Vue·Svelte에서 하나의 tree를 영역별 `updateArea`로 갱신할 때, 영역 간 이동을 되돌리면 이동한 항목과 하위 항목이 사라지던 문제를 수정했습니다.
+- 컬럼과 카드의 그룹이 다른 중첩 보드에서 카드가 컬럼 안에서 정렬·이동되지 않고, 컬럼이 카드 위를 지나지 못하던 문제를 수정했습니다.
+- 드래그가 끝난 뒤 브라우저가 보내는 click으로 링크가 열리거나 항목의 click 처리기가 실행되지 않게 했습니다.
+- `display: none` 항목이 있는 목록에서 삽입 위치가 어긋나던 문제를 수정했습니다.
+- React와 Svelte에서 렌더마다 새로 만든 옵션으로 여러 영역을 갱신할 때 오류가 나던 문제를 수정했습니다.
+- 드래그 중 앱이 바꾼 항목의 스타일, 포커스, 위치 값을 유지합니다.
+- `marginBottom`처럼 일부만 쓴 인라인 `margin`과 `transition` 값이 드래그 뒤 사라지던 문제를 수정했습니다.
+- 링크처럼 원래 인라인인 요소를 class로 블록으로 만든 목록에서 드래그 중 빈자리가 사라지던 문제와, `inline-block` 항목 사이에서 빈자리가 한 줄을 모두 차지하던 문제를 수정했습니다.
+- 목록의 맨 앞이나 맨 끝으로 옮길 때 포인터가 목록 끝을 조금만 벗어나도 이동이 취소되던 문제를 수정했습니다.
+- 다른 영역에 처음 들어갈 때 `swapThreshold`의 삽입 위치가 어긋나던 문제와, 이동 뒤 `multiDrag` 선택이 남던 문제를 수정했습니다.
+- Svelte 액션에서 `item` 선택자만 바꾸면 이전 선택자가 남던 문제를 수정했습니다.
+- 동작 변경: 안쪽 영역이 항목을 받으면, 그 항목의 그룹을 받지 않는 바깥 영역은 더 이상 이동을 막지 않습니다. 바깥 그룹 이름이나 `put`으로 안쪽 이동을 막았다면 그 조건을 안쪽 영역으로 옮깁니다. 그룹을 받는 바깥 영역의 `accept`와 비활성인 바깥 영역은 지금처럼 이동을 막습니다.
+- 확인할 점: 드래그 뒤의 click을 무시하려고 앱에 둔 플래그가 click 처리기에서만 풀린다면, 제거하거나 다음 `pointerdown`에서 끕니다. 그 click이 더는 오지 않아 다음 클릭이 무시됩니다.
 
-[Release notes](./releases/latest.md) · [검증·배포 상태](./verification/0.1.9-local-validation.md)
+[Release notes](./releases/latest.md) · [검증·배포 상태](./verification/0.1.10-local-validation.md)
 
 <!-- release-summary:end -->
 
