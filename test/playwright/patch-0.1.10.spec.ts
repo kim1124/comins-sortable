@@ -249,6 +249,9 @@ for (const tag of ['a', 'div']) test(`a placeholder class that the application s
   await page.mouse.up();
 });
 
+// Keeps the edges of the list on whole pixels, as mouse events can round their coordinates.
+const wholePixels = 'list=position:absolute;margin:0;left:100px;top:100px;width:400px;height:300px';
+
 for (const [name, query, id, edge, offset, beside, order] of [
   ['5px above a list', '', 'c', 'top', 5, false, 'cabde'],
   ['30px above a list', '', 'c', 'top', 30, false, 'cabde'],
@@ -263,6 +266,14 @@ for (const [name, query, id, edge, offset, beside, order] of [
   ['above a list that refuses the first place', 'refuse-first', 'c', 'top', 5, false, null],
   ['above a list whose first item is hidden', 'hidden=a', 'c', 'top', 5, false, 'acbde'],
   ['between two lists', 'above', 'c', 'top', 8, false, 'cabde'],
+  ['exactly 32px above a list', `${wholePixels}`, 'c', 'top', 32, false, 'cabde'],
+  ['33px above a list', `${wholePixels}`, 'c', 'top', 33, false, null],
+  ['exactly 32px below a list', `${wholePixels}`, 'c', 'bottom', 32, false, 'abdec'],
+  ['33px below a list', `${wholePixels}`, 'c', 'bottom', 33, false, null],
+  ['exactly 32px left of a row', `row&${wholePixels}`, 'c', 'left', 32, false, 'cabde'],
+  ['33px left of a row', `row&${wholePixels}`, 'c', 'left', 33, false, null],
+  ['exactly 32px right of a row', `row&${wholePixels}`, 'c', 'right', 32, false, 'abdec'],
+  ['33px right of a row', `row&${wholePixels}`, 'c', 'right', 33, false, null],
 ] as const) {
   for (const steps of [1, 12]) {
     test(`releasing ${name} ends as the placeholder shows (${steps} steps)`, async ({ page }) => {
@@ -509,6 +520,26 @@ for (const [tag, edge] of [['span', 'right'], ['div', 'bottom'], ['div', 'top']]
   } as Record<string, [number, number]>)[edge]!);
   await waitForFrameworkRender(page);
   await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
+  expect(await domIds(page, 'list')).toEqual(['a', 'b', 'c']);
+  await expect(page.locator(markers)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+for (const display of ['inline-block', 'inline']) test(`going past the end of a row whose placeholder is ${display} ends as it shows`, async ({ page }) => {
+  const errors = await openVanilla(page, new URLSearchParams({
+    case: 'list', ids: 'abc', css: 'display:inline-block;width:80px;height:40px', list: 'display:block;width:320px', placeholder: `display: ${display};`,
+  }).toString());
+  await beginDrag(page, 'list', 'b');
+  await expect(page.locator('[data-comins-sortable-placeholder]')).toHaveCSS('display', display);
+  const box = (await page.locator('[data-comins-sortable-area="list"]').boundingBox())!;
+  await page.mouse.move(box.x + box.width + 5, box.y + 20);
+  await waitForFrameworkRender(page);
+  await page.mouse.up();
+  if (display === 'inline-block') {
+    await expectDrop(page, errors, 'list/b', { list: ['a', 'c', 'b'] }, 'reorder');
+    return;
+  }
   await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
   expect(await domIds(page, 'list')).toEqual(['a', 'b', 'c']);
   await expect(page.locator(markers)).toHaveCount(0);
