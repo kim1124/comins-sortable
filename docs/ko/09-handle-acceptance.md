@@ -113,7 +113,7 @@ group이 들어올 수 있는지 제한합니다. `disabled`는 runtime에 sourc
 destination Area를 차단하며 해당 owner의 활성 drag도 취소합니다.
 
 중첩된 area는 서로 다른 group을 쓸 수 있습니다. 컬럼을 정렬하는 보드와 각 컬럼 안의
-카드 목록이 그 예입니다. 0.1.9보다 뒤에 나오는 버전에서는 안쪽 area를 감싼 area의
+카드 목록이 그 예입니다. 0.1.10부터는 안쪽 area를 감싼 area의
 group 이름이 끌고 있는 item의 group과 같고, 안쪽 area는 group 이름이 다르며 `put`도 그
 item을 받지 않으면, 안쪽 area를 건너뛰고 바깥 area가 이동을 처리합니다. 안쪽 group이 item을 받는 경우에는 그 area가 비활성이거나 `accept`가
 `false`를 반환하면 이동을 거부합니다. 컬럼이 카드 목록 위를 지나가게 하려면 `accept`에서

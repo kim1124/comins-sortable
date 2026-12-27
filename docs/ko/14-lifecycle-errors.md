@@ -87,10 +87,10 @@ animation, placeholder, rollback 상태를 모두 해제합니다.
 않습니다. 피드백 복원은 원본이 원래 부모 또는 현재 placeholder 목적지에
 남아 있을 때만 적용합니다. 앱이 추가한 항목도 보존합니다.
 
-## 드래그 뒤의 click (0.1.9 다음 버전부터)
+## 드래그 뒤의 click (0.1.10부터)
 
-드래그한 뒤 포인터를 놓으면 브라우저가 `click`을 보낼 수 있습니다. 0.1.9보다 뒤에 나오는
-버전은 이 click이 item에 닿기 전에 막으므로, 드래그로 링크 item이 열리거나 item의 click 처리기가
+드래그한 뒤 포인터를 놓으면 브라우저가 `click`을 보낼 수 있습니다. 0.1.10부터는
+이 click이 item에 닿기 전에 막으므로, 드래그로 링크 item이 열리거나 item의 click 처리기가
 실행되지 않습니다. 원래 자리에 놓았거나 Escape로 취소한 드래그에도 적용됩니다.
 
 드래그로 시작되지 않은 누름, 다음 클릭, 키보드 클릭과 `element.click()`은 그대로
@@ -98,6 +98,6 @@ animation, placeholder, rollback 상태를 모두 해제합니다.
 전달될 수 있습니다. React의 `onClickCapture`는 root에서 실행되므로 item에 지정해도
 호출됩니다. item 동작에는 `onClick`을 사용합니다.
 
-앱이 `onDragStart`에서 플래그를 켜 이 click을 무시하고 click 처리기에서만 플래그를 끈다면, 플래그를
-제거하거나 다음 `pointerdown`에서 끕니다. 이 click이 더는 오지 않으므로 그대로 두면 다음 정상
-클릭이 무시됩니다.
+`onClick` 같은 item의 click 처리기가 `onDragStart`에서 켠 플래그로 이 click을 무시한다면, 그
+처리기에서 플래그를 제거합니다. 이 click이 더는 오지 않으므로 그대로 두면 다음 클릭이 대신
+무시됩니다. `onClickCapture`처럼 area보다 먼저 실행되는 처리기에서는 플래그를 유지합니다.

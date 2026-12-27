@@ -30,7 +30,7 @@ const items = ref<Item[]>([
 share its scope. Use `@change` on `SortableRoot` for the complete immutable
 transaction and `:on-error` for an application error boundary.
 
-In versions after 0.1.9, a changed `item-key` that gives existing items duplicate IDs
+Since 0.1.10, a changed `item-key` that gives existing items duplicate IDs
 throws `DUPLICATE_ITEM_ID` during the update. See
 [Svelte](06-svelte.md) for the shared rule and its exceptions.
 

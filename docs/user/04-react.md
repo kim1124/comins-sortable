@@ -34,7 +34,7 @@ root and give them the same `group`. A rootless area creates a private one-area
 scope. React Strict Mode setup and cleanup are supported without duplicate
 registration.
 
-In versions after 0.1.9, a changed `itemKey` that gives existing items duplicate IDs
+Since 0.1.10, a changed `itemKey` that gives existing items duplicate IDs
 throws `DUPLICATE_ITEM_ID` during the update. See
 [Svelte](06-svelte.md) for the shared rule and its exceptions.
 

@@ -1,11 +1,22 @@
 # Comins Sortable
 
 <!-- release-summary:start -->
-## 0.1.9 changes
+## 0.1.10 changes
 
-- Fix moved items and their descendants disappearing when a cross-area move rolls back in one tree updated with `updateArea` in React, Vue and Svelte.
+- Fix nested boards whose columns and cards use different groups: cards now sort and move inside a column, and columns can pass over cards.
+- Stop the click that a browser sends after a drag from opening links or running item click handlers.
+- Fix wrong insertion positions in lists that contain `display: none` items.
+- Fix errors when React and Svelte update several areas with options created on every render.
+- Keep item styles, focus and position values that the application changes during a drag.
+- Fix inline `margin` and `transition` values written for one side or part, such as `marginBottom`, being lost after a drag.
+- Fix the placeholder collapsing when a class makes an inline element such as a link a block, and taking a whole line among inline-block items.
+- Fix a move to the first or last place being cancelled when the pointer goes slightly past that end of a list.
+- Fix the first insertion position with `swapThreshold` in another area, and multi-drag selections left behind after a transfer.
+- Fix the Svelte action keeping the previous `item` selector when only that option changes.
+- Behavior change: once an inner area accepts an item, an area around it whose group does not take the item no longer blocks the move. If an outer group name or `put` blocked inner moves, put that rule on the inner areas. An outer area whose group takes the item can still refuse it with `accept`, and a disabled outer area still blocks the move.
+- Check your app: if an item click handler uses a flag to ignore the click after a drag, remove the flag from that handler. The click no longer reaches it, so the flag would swallow the next click instead. Keep the flag in handlers that run before the area, such as React `onClickCapture`; they still receive the click.
 
-[Full changelog](https://github.com/kim1124/comins-sortable/blob/main/CHANGELOG.md) · [Release status](https://github.com/kim1124/comins-sortable/blob/main/docs/verification/0.1.9-local-validation.md)
+[Full changelog](https://github.com/kim1124/comins-sortable/blob/main/CHANGELOG.md) · [Release status](https://github.com/kim1124/comins-sortable/blob/main/docs/verification/0.1.10-local-validation.md)
 
 <!-- release-summary:end -->
 

@@ -33,7 +33,7 @@ scope를 제공하지 않으면 area 하나만 포함하는 private scope를 소
 action 사이의 이동, Root lifecycle callback, 하나의 atomic `onChange`가 필요하면
 `createSortableScope`를 생성해 같은 `scope`를 전달합니다.
 
-0.1.9보다 뒤에 나오는 버전에서는 `itemKey` 함수를 포함한 option을 갱신할 때마다
+0.1.10부터는 `itemKey` 함수를 포함한 option을 갱신할 때마다
 인라인으로 새로 만들어도 됩니다. 같은 ID를 반환하는 함수는 변경으로 보지 않습니다. 바뀐
 `itemKey`가 기존 item에 중복 ID를 만들면 갱신할 때 `DUPLICATE_ITEM_ID` 오류가
 발생합니다. 이전 `itemKey`가 함수였다면 이전 목록에서 유지된 item 객체만 비교합니다.

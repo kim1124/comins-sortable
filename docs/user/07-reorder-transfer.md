@@ -58,13 +58,20 @@ while the pointer is over an area that surrounds the empty area.
 `false`, setting `disabled`, dropping outside, or failing controlled commit
 leaves the original order intact.
 
-After 0.1.9, a drop up to 32 CSS pixels past an end of a vertical or horizontal
+Since 0.1.10, a drop up to 32 CSS pixels past an end of a vertical or horizontal
 list still places the item at that end. The list must have been the destination
 just before, and the pointer must not be beside the list or over another area.
-Grid areas, `swap` or copying within the source area, reversed, right-to-left
-or wrapping lists, and lists that scroll or clip their content themselves or through a
-container keep cancelling there. The placeholder is visible
-only where a drop is possible.
+The placeholder is visible only where a drop is possible.
+
+These keep cancelling there:
+
+- grid areas, and `swap` or copying within the source area
+- lists where no other item takes up space, such as empty lists
+- reversed or right-to-left lists
+- lists on several lines, or with `flex-wrap: wrap` or `wrap-reverse`
+- lists where an item that is not dragged or the placeholder is `display: inline`
+- lists where an item that is not dragged is an SVG element
+- lists that scroll or clip their content themselves or through a container
 
 Playground:
 

@@ -249,6 +249,9 @@ for (const tag of ['a', 'div']) test(`a placeholder class that the application s
   await page.mouse.up();
 });
 
+// Keeps the edges of the list on whole pixels, as mouse events can round their coordinates.
+const wholePixels = 'list=position:absolute;margin:0;left:100px;top:100px;width:400px;height:300px';
+
 for (const [name, query, id, edge, offset, beside, order] of [
   ['5px above a list', '', 'c', 'top', 5, false, 'cabde'],
   ['30px above a list', '', 'c', 'top', 30, false, 'cabde'],
@@ -263,30 +266,48 @@ for (const [name, query, id, edge, offset, beside, order] of [
   ['above a list that refuses the first place', 'refuse-first', 'c', 'top', 5, false, null],
   ['above a list whose first item is hidden', 'hidden=a', 'c', 'top', 5, false, 'acbde'],
   ['between two lists', 'above', 'c', 'top', 8, false, 'cabde'],
+  ['exactly 32px above a list', `${wholePixels}`, 'c', 'top', 32, false, 'cabde'],
+  ['33px above a list', `${wholePixels}`, 'c', 'top', 33, false, null],
+  ['exactly 32px below a list', `${wholePixels}`, 'c', 'bottom', 32, false, 'abdec'],
+  ['33px below a list', `${wholePixels}`, 'c', 'bottom', 33, false, null],
+  ['exactly 32px left of a row', `row&${wholePixels}`, 'c', 'left', 32, false, 'cabde'],
+  ['33px left of a row', `row&${wholePixels}`, 'c', 'left', 33, false, null],
+  ['exactly 32px right of a row', `row&${wholePixels}`, 'c', 'right', 32, false, 'abdec'],
+  ['33px right of a row', `row&${wholePixels}`, 'c', 'right', 33, false, null],
 ] as const) {
   for (const steps of [1, 12]) {
     test(`releasing ${name} ends as the placeholder shows (${steps} steps)`, async ({ page }) => {
       const errors = await openVanilla(page, `case=list&${query}`);
       // Firefox sends no mouse events for points outside the viewport.
       await page.addStyleTag({ content: 'body { padding-top: 60px }' });
-      await beginDrag(page, 'list', id);
+      const drag = await beginDrag(page, 'list', id);
       const list = (await page.locator('[data-comins-sortable-area="list"]').boundingBox())!;
       const isVertical = edge === 'top' || edge === 'bottom';
       const past = edge === 'top' ? list.y - offset
         : edge === 'bottom' ? list.y + list.height + offset
           : edge === 'left' ? list.x - offset : list.x + list.width + offset;
       const across = isVertical ? (beside ? list.x - 5 : list.x + 40) : list.y + list.height / 2;
-      await page.mouse.move(isVertical ? across : past, isVertical ? past : across, { steps });
-      await waitForFrameworkRender(page);
       const placeholder = page.locator('[data-comins-sortable-placeholder]');
+      const shown = () => placeholder.evaluate((element) => Array.from(element.parentElement!.children)
+        .filter((child) => !child.hasAttribute('data-comins-sortable-dragging'))
+        .map((child) => child === element ? 'c' : child.getAttribute('data-sortable-id')).join(''));
+      // A move inside the list shows that it is the destination before the pointer leaves it.
+      // The item is not at an end yet, so leaving the list has to move it.
+      await drag.moveBefore('list', 'e');
+      await expect(placeholder).toBeVisible();
+      await expect.poll(shown).toBe('abdce');
+      await page.evaluate(() => window.addEventListener('pointermove', ({ clientX, clientY }) => {
+        document.documentElement.dataset.pointer = `${clientX},${clientY}`;
+      }, true));
+      const [x, y] = isVertical ? [across, past] : [past, across];
+      await page.mouse.move(x, y, { steps });
+      await waitForFrameworkRender(page);
+      if (query.endsWith(wholePixels)) await expect(page.locator('html')).toHaveAttribute('data-pointer', `${x},${y}`);
       if (order === null) {
         await expect(placeholder).toBeHidden();
       } else {
         await expect(placeholder).toBeVisible();
-        const shown = await placeholder.evaluate((element) => Array.from(element.parentElement!.children)
-          .filter((child) => !child.hasAttribute('data-comins-sortable-dragging'))
-          .map((child) => child === element ? 'c' : child.getAttribute('data-sortable-id')).join(''));
-        expect(shown).toBe(order);
+        expect(await shown()).toBe(order);
       }
       await page.mouse.up();
       if (order === null) {
@@ -294,6 +315,8 @@ for (const [name, query, id, edge, offset, beside, order] of [
           query === 'refuse-first' ? expect.stringMatching(/outside|not-accepted/) : 'cancelled/outside',
         ]);
         expect(await domIds(page, 'list')).toEqual(['a', 'b', 'c', 'd', 'e']);
+        expect(await page.evaluate(() => window.__patchFixture!.changes)).toEqual([]);
+        await expect(page.locator(markers)).toHaveCount(0);
         expect(errors).toEqual([]);
       } else {
         await expectDrop(page, errors, 'list/c', { list: [...order] }, 'reorder');
@@ -511,6 +534,37 @@ for (const [tag, edge] of [['span', 'right'], ['div', 'bottom'], ['div', 'top']]
   await page.mouse.up();
   await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
   expect(await domIds(page, 'list')).toEqual(['a', 'b', 'c']);
+  await expect(page.locator(markers)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+for (const display of ['inline-block', 'inline']) test(`going past the end of a row whose placeholder is ${display} ends as it shows`, async ({ page }) => {
+  const errors = await openVanilla(page, new URLSearchParams({
+    case: 'list', ids: 'abc', css: 'display:inline-block;width:80px;height:40px', list: 'display:block;width:320px', placeholder: `display: ${display};`,
+  }).toString());
+  await beginDrag(page, 'list', 'b');
+  const placeholder = page.locator('[data-comins-sortable-placeholder]');
+  await expect(placeholder).toHaveCSS('display', display);
+  await expect(placeholder).toBeVisible();
+  const box = (await page.locator('[data-comins-sortable-area="list"]').boundingBox())!;
+  await page.mouse.move(box.x + box.width + 5, box.y + 20);
+  await waitForFrameworkRender(page);
+  if (display === 'inline') {
+    await expect(placeholder).toBeHidden();
+  } else {
+    await expect(placeholder).toBeVisible();
+    expect(await placeholder.evaluate((element) => Array.from(element.parentElement!.children)
+      .filter((child) => !child.hasAttribute('data-comins-sortable-dragging'))
+      .map((child) => child === element ? 'b' : child.getAttribute('data-sortable-id')).join(''))).toBe('acb');
+  }
+  await page.mouse.up();
+  if (display === 'inline-block') {
+    await expectDrop(page, errors, 'list/b', { list: ['a', 'c', 'b'] }, 'reorder');
+    return;
+  }
+  await expect.poll(() => page.evaluate(() => window.__patchFixture!.after)).toEqual(['cancelled/outside']);
+  expect(await domIds(page, 'list')).toEqual(['a', 'b', 'c']);
+  expect(await page.evaluate(() => window.__patchFixture!.changes)).toEqual([]);
   await expect(page.locator(markers)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
