@@ -61,10 +61,15 @@ leaves the original order intact.
 Since 0.1.10, a drop up to 32 CSS pixels past an end of a vertical or horizontal
 list still places the item at that end. The list must have been the destination
 just before, and the pointer must not be beside the list or over another area.
-Grid areas, `swap` or copying within the source area, reversed, right-to-left
-or wrapping lists, lists with `display: inline` or other SVG items, and lists that
-scroll or clip their content themselves or through a container keep cancelling there. The placeholder is visible
-only where a drop is possible.
+The placeholder is visible only where a drop is possible.
+
+These keep cancelling there:
+
+- grid areas, and `swap` or copying within the source area
+- reversed or right-to-left lists, and lists on several lines or with `flex-wrap`
+- lists where an item that is not dragged or the placeholder is `display: inline`
+- lists where an item that is not dragged is an SVG element
+- lists that scroll or clip their content themselves or through a container
 
 Playground:
 

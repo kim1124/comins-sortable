@@ -13,6 +13,8 @@
 - Fix a move to the first or last place being cancelled when the pointer goes slightly past that end of a list.
 - Fix the first insertion position with `swapThreshold` in another area, and multi-drag selections left behind after a transfer.
 - Fix the Svelte action keeping the previous `item` selector when only that option changes.
+- Behavior change: once an inner area accepts an item, an area around it whose group does not take the item no longer blocks the move. If an outer group name or `put` blocked inner moves, put that rule on the inner areas. An outer area whose group takes the item can still refuse it with `accept`, and a disabled outer area still blocks the move.
+- Check your app: if only a click handler resets a flag that ignores the click after a drag, remove the flag or reset it on the next `pointerdown`. That click no longer arrives, so the next click would be ignored.
 
 - 컬럼과 카드의 그룹이 다른 중첩 보드에서 카드가 컬럼 안에서 정렬·이동되지 않고, 컬럼이 카드 위를 지나지 못하던 문제를 수정했습니다.
 - 드래그가 끝난 뒤 브라우저가 보내는 click으로 링크가 열리거나 항목의 click 처리기가 실행되지 않게 했습니다.

@@ -13,6 +13,8 @@
 - Fix a move to the first or last place being cancelled when the pointer goes slightly past that end of a list.
 - Fix the first insertion position with `swapThreshold` in another area, and multi-drag selections left behind after a transfer.
 - Fix the Svelte action keeping the previous `item` selector when only that option changes.
+- Behavior change: once an inner area accepts an item, an area around it whose group does not take the item no longer blocks the move. If an outer group name or `put` blocked inner moves, put that rule on the inner areas. An outer area whose group takes the item can still refuse it with `accept`, and a disabled outer area still blocks the move.
+- Check your app: if only a click handler resets a flag that ignores the click after a drag, remove the flag or reset it on the next `pointerdown`. That click no longer arrives, so the next click would be ignored.
 
 [Full changelog](https://github.com/kim1124/comins-sortable/blob/main/CHANGELOG.md) · [Release status](https://github.com/kim1124/comins-sortable/blob/main/docs/verification/0.1.10-local-validation.md)
 

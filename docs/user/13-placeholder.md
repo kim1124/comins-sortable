@@ -62,8 +62,9 @@ The [Playground GIF](../playground-preview.md) compares custom dotted and defaul
 dashed insertion markers, then shows rejection hiding the marker and outlining
 the target and dragged item. Use `auto-scroll` for scroll-boundary feedback.
 
-Since 0.1.10, the placeholder is a block or an inline block like the item, unless
-`placeholder.className` sets another `display`.
+Since 0.1.10, when the item is shown as a block or an inline block, the placeholder is
+shown the same way, unless `placeholder.className` sets another `display`. The
+placeholder of a `display: inline` item does not keep the item's space.
 
 The placeholder does not copy consumer item data. It is removed on every drop,
 cancel, error, unmount, or destroy path.
