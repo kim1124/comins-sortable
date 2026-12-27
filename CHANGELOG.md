@@ -17,7 +17,7 @@ All notable behavior and public API changes to this project are recorded here.
 - Fix the first insertion position with `swapThreshold` in another area, and multi-drag selections left behind after a transfer.
 - Fix the Svelte action keeping the previous `item` selector when only that option changes.
 - Behavior change: once an inner area accepts an item, an area around it whose group does not take the item no longer blocks the move. If an outer group name or `put` blocked inner moves, put that rule on the inner areas. An outer area whose group takes the item can still refuse it with `accept`, and a disabled outer area still blocks the move.
-- Check your app: if only an item click handler resets a flag that ignores the click after a drag, also reset the flag on the next `pointerdown`. That click no longer reaches the item, so the next pointer click would be ignored.
+- Check your app: if an item click handler uses a flag to ignore the click after a drag, remove the flag from that handler. The click no longer reaches it, so the flag would swallow the next click instead. Keep the flag in handlers that run before the area, such as React `onClickCapture`; they still receive the click.
 
 ### 주요 변경
 
@@ -32,14 +32,14 @@ All notable behavior and public API changes to this project are recorded here.
 - 다른 영역에 처음 들어갈 때 `swapThreshold`의 삽입 위치가 어긋나던 문제와, 이동 뒤 `multiDrag` 선택이 남던 문제를 수정했습니다.
 - Svelte 액션에서 `item` 선택자만 바꾸면 이전 선택자가 남던 문제를 수정했습니다.
 - 동작 변경: 안쪽 영역이 항목을 받으면, 그 항목의 그룹을 받지 않는 바깥 영역은 더 이상 이동을 막지 않습니다. 바깥 그룹 이름이나 `put`으로 안쪽 이동을 막았다면 그 조건을 안쪽 영역으로 옮깁니다. 그룹을 받는 바깥 영역의 `accept`와 비활성인 바깥 영역은 지금처럼 이동을 막습니다.
-- 확인할 점: 드래그 뒤의 click을 무시하려고 앱에 둔 플래그가 항목의 click 처리기에서만 풀린다면, 다음 `pointerdown`에서도 풀어야 합니다. 그 click이 더는 항목에 오지 않아 다음 포인터 클릭이 무시됩니다.
+- 확인할 점: 드래그 뒤의 click을 플래그로 무시하는 항목의 click 처리기가 있다면, 그 처리기에서 플래그를 제거합니다. 그 click이 더는 오지 않아 대신 다음 클릭이 무시됩니다. React `onClickCapture`처럼 영역보다 먼저 실행되는 처리기에는 click이 계속 오므로 플래그를 유지합니다.
 
 ### Behavior and compatibility
 
 - A nested area with a different group name whose `put` does not take the dragged item no longer blocks a move in the surrounding area of the item's group. If the nested group takes the item but its `accept` returns `false` or it is disabled, the move is still rejected instead of falling through to the outer area.
 - Once a nested area accepts the item, an area around it whose group does not take the item no longer blocks the move. If an outer group name or `put` blocked moves in nested areas in 0.1.9, put that rule on the nested areas. An outer area whose group takes the item can still refuse it with `accept`, and a disabled outer area still blocks the move.
 - Only the click that follows an activated drag is suppressed. Ordinary clicks, presses below `activationDistance`, keyboard clicks and `element.click()` still run. Capture listeners above the area can still receive the click. This includes every React `onClickCapture` handler, even one on an item, because React runs them from its root.
-- If the application sets a flag when a drag starts to ignore the click after it, and only an item click handler resets the flag, also reset it on the next `pointerdown`. That click no longer reaches the item, so the flag would swallow the next ordinary click. Do not apply the flag to clicks whose `event.detail` is `0`, such as keyboard clicks and `element.click()`.
+- If an item click handler uses a flag set at the start of a drag to ignore the click after it, remove the flag from that handler. That click no longer reaches the item, so the flag would swallow the next click, including keyboard clicks and `element.click()`. Handlers that run before the area, such as React `onClickCapture`, still need the flag.
 - The drag still restores its own style properties, such as `transform`, `zIndex` and `width`, when `onDragStart`, `onDrag` or `onInsertDragArea` writes them to the dragged item, also through a synchronous render. Values written at another time, such as in `onChange`, are kept. Other properties, such as `opacity`, are never restored; remove them in `onAfterDrag`.
 - React, Vue and Svelte validate an `itemKey` change during the update when it produces different item IDs, so a duplicate is reported before the next drag. When the previous `itemKey` was a function, only item objects kept from the previous list are compared; other duplicates are reported to `onError` when the next drag starts. An inline function that returns the same IDs is not treated as a change.
 - After the pointer passes an end of the vertical or horizontal list that was the destination, the item can still be dropped at that end within 32 CSS pixels. Farther away, beside the list or over another area nothing changes. Grid areas, `swap` or copying within the source area, reversed or right-to-left lists, lists on several lines or with `flex-wrap: wrap` or `wrap-reverse`, lists without another item that takes up space, lists where an item that is not dragged or the placeholder is `display: inline`, lists where an item that is not dragged is an SVG element, and lists that scroll or clip their content themselves or through a container are also unchanged.

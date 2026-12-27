@@ -14,7 +14,7 @@
 - Fix the first insertion position with `swapThreshold` in another area, and multi-drag selections left behind after a transfer.
 - Fix the Svelte action keeping the previous `item` selector when only that option changes.
 - Behavior change: once an inner area accepts an item, an area around it whose group does not take the item no longer blocks the move. If an outer group name or `put` blocked inner moves, put that rule on the inner areas. An outer area whose group takes the item can still refuse it with `accept`, and a disabled outer area still blocks the move.
-- Check your app: if only an item click handler resets a flag that ignores the click after a drag, also reset the flag on the next `pointerdown`. That click no longer reaches the item, so the next pointer click would be ignored.
+- Check your app: if an item click handler uses a flag to ignore the click after a drag, remove the flag from that handler. The click no longer reaches it, so the flag would swallow the next click instead. Keep the flag in handlers that run before the area, such as React `onClickCapture`; they still receive the click.
 
 - 컬럼과 카드의 그룹이 다른 중첩 보드에서 카드가 컬럼 안에서 정렬·이동되지 않고, 컬럼이 카드 위를 지나지 못하던 문제를 수정했습니다.
 - 드래그가 끝난 뒤 브라우저가 보내는 click으로 링크가 열리거나 항목의 click 처리기가 실행되지 않게 했습니다.
@@ -27,7 +27,7 @@
 - 다른 영역에 처음 들어갈 때 `swapThreshold`의 삽입 위치가 어긋나던 문제와, 이동 뒤 `multiDrag` 선택이 남던 문제를 수정했습니다.
 - Svelte 액션에서 `item` 선택자만 바꾸면 이전 선택자가 남던 문제를 수정했습니다.
 - 동작 변경: 안쪽 영역이 항목을 받으면, 그 항목의 그룹을 받지 않는 바깥 영역은 더 이상 이동을 막지 않습니다. 바깥 그룹 이름이나 `put`으로 안쪽 이동을 막았다면 그 조건을 안쪽 영역으로 옮깁니다. 그룹을 받는 바깥 영역의 `accept`와 비활성인 바깥 영역은 지금처럼 이동을 막습니다.
-- 확인할 점: 드래그 뒤의 click을 무시하려고 앱에 둔 플래그가 항목의 click 처리기에서만 풀린다면, 다음 `pointerdown`에서도 풀어야 합니다. 그 click이 더는 항목에 오지 않아 다음 포인터 클릭이 무시됩니다.
+- 확인할 점: 드래그 뒤의 click을 플래그로 무시하는 항목의 click 처리기가 있다면, 그 처리기에서 플래그를 제거합니다. 그 click이 더는 오지 않아 대신 다음 클릭이 무시됩니다. React `onClickCapture`처럼 영역보다 먼저 실행되는 처리기에는 click이 계속 오므로 플래그를 유지합니다.
 
 [Release notes](./releases/latest.md) · [검증·배포 상태](./verification/0.1.10-local-validation.md)
 
