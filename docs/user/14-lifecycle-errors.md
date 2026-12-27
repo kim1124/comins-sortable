@@ -104,4 +104,5 @@ for item actions.
 If your application sets a flag in `onDragStart` to ignore that click and resets
 it only in an item click handler, also reset the flag on the next `pointerdown`.
 The click no longer reaches the item, so the next ordinary click would be ignored
-instead.
+instead. Do not apply the flag to clicks whose `event.detail` is `0`: keyboard clicks
+and `element.click()` can come without a `pointerdown`.

@@ -100,4 +100,5 @@ animation, placeholder, rollback 상태를 모두 해제합니다.
 
 앱이 `onDragStart`에서 플래그를 켜 이 click을 무시하고 item의 click 처리기에서만 플래그를 끈다면, 다음
 `pointerdown`에서도 플래그를 꺼야 합니다. 이 click이 더는 item에 오지 않으므로 그대로 두면 다음
-정상 클릭이 무시됩니다.
+정상 클릭이 무시됩니다. `event.detail`이 `0`인 click에는 플래그를 적용하지 않습니다. 키보드 클릭과
+`element.click()`은 `pointerdown` 없이 올 수 있습니다.

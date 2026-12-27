@@ -60,7 +60,7 @@ Placeholder는 놓을 수 있는 곳에서만 보입니다.
 다음 경우에는 지금처럼 취소합니다.
 
 - grid Area와 원본 Area 안의 `swap`·복사
-- 빈 목록처럼 끌고 있는 항목 말고 보이는 항목이 없는 목록
+- 빈 목록처럼 끌고 있는 항목 말고 자리를 차지하는 항목이 없는 목록
 - 항목이 거꾸로 또는 오른쪽에서 왼쪽으로 놓인 목록
 - 여러 줄로 놓였거나 `flex-wrap: wrap`·`wrap-reverse`를 쓴 목록
 - 끌고 있지 않은 항목이나 Placeholder가 `display: inline`인 목록
