@@ -27,11 +27,39 @@ const FEEDBACK_PROPERTIES = [
 
 type FeedbackProperty = (typeof FEEDBACK_PROPERTIES)[number];
 
+const MOVED_PROPERTIES = ['left', 'top', 'transform'] as const;
+
+// A shorthand reads as empty while only some of its parts are set, and writing it back
+// clears those parts, so they are kept one by one as well.
+const SHORTHAND_PARTS = {
+  margin: ['marginTop', 'marginRight', 'marginBottom', 'marginLeft'],
+  transition: [
+    'transitionProperty', 'transitionDuration', 'transitionTimingFunction', 'transitionDelay', 'transitionBehavior',
+  ],
+} as const;
+
+// These act as `0` and `none`, but the application does not write them this way. Its own
+// `margin: 0` or `transition: none` is then not taken for the value of the drag.
+const NO_MARGIN = '0em';
+const NO_TRANSITION = '--comins-sortable-none calc(0ms) cubic-bezier(0, 0, 1, 1) calc(0ms)';
+
+type StyleProperty = FeedbackProperty | (typeof SHORTHAND_PARTS)[keyof typeof SHORTHAND_PARTS][number];
+
+const SHORTHANDS = Object.keys(SHORTHAND_PARTS) as (keyof typeof SHORTHAND_PARTS)[];
+const STYLE_PROPERTIES: readonly StyleProperty[] = [
+  ...FEEDBACK_PROPERTIES,
+  ...SHORTHANDS.flatMap((shorthand) => SHORTHAND_PARTS[shorthand]),
+];
+
 export interface SortableFeedback {
   readonly placeholder: Element;
   render(): void;
   update?(context: Omit<SortableFeedbackContext, 'container'>): void;
+  /** Note the focus inside the source before a change can reinsert it. */
+  rememberFocus(): void;
   move(pointer: PointerSnapshot): void;
+  /** Run a drag callback. Styles that it writes to the source last only for the drag. */
+  runCallback(callback: () => void): void;
   place(parent: Element, before: Element | null): void;
   clear(): void;
   setVisible(visible: boolean): void;
@@ -68,23 +96,110 @@ export function createFeedback(
   const placeholder = source.ownerDocument.createElement(source.tagName);
   const styledPlaceholder = asStyledElement(placeholder);
   const rect = source.getBoundingClientRect();
+  const { display: sourceDisplay, verticalAlign: sourceAlign } = platform.window.getComputedStyle(source);
+  let displayParent: Element | null = null;
+  let setsDisplay = false;
+  // The placeholder has the tag of the item but not its classes, so a link that is styled
+  // as a block would leave an inline placeholder, which has no height.
+  const followSourceDisplay = (parent: Element): void => {
+    if (parent === displayParent) return;
+    displayParent = parent;
+    if (setsDisplay) {
+      // The styles of this area apply to the placeholder without the previous choice.
+      styledPlaceholder.style.display = '';
+      styledPlaceholder.style.verticalAlign = '';
+      setsDisplay = false;
+    }
+    const current = platform.window.getComputedStyle(placeholder).display;
+    const display = placeholderDisplay(sourceDisplay, current);
+    if (display === null) return;
+    // Leave a display that the application chose for the placeholder class. When it is the
+    // default of the tag, only an element with another default shows that it was chosen.
+    const probe = source.ownerDocument.createElement(current.startsWith('inline') ? 'div' : 'span');
+    parent.insertBefore(probe, placeholder);
+    const placeholderClassName = placeholder.className;
+    const isChosenFor = (element: Element): boolean => {
+      element.className = placeholderClassName;
+      const withClass = platform.window.getComputedStyle(element).display;
+      element.className = '';
+      return platform.window.getComputedStyle(element).display !== withClass;
+    };
+    const chosen = isChosenFor(placeholder) || isChosenFor(probe);
+    placeholder.className = placeholderClassName;
+    probe.remove();
+    if (chosen) return;
+    styledPlaceholder.style.display = display;
+    setsDisplay = true;
+    // An empty inline block sits on the baseline and would make its line taller.
+    if (display === 'inline-block') {
+      styledPlaceholder.style.verticalAlign = sourceAlign === 'baseline' ? 'top' : sourceAlign;
+    }
+  };
   const fixedLayout = fixedFeedbackLayout(source, previewParent ?? source.parentElement, platform.window);
   const width = fixedLayout?.width || rect.width;
   const height = fixedLayout?.height || rect.height;
   const originalStyles = Object.fromEntries(
-    FEEDBACK_PROPERTIES.map((property) => [property, styledSource.style[property]]),
-  ) as Record<FeedbackProperty, string>;
+    STYLE_PROPERTIES.map((property) => [property, styledSource.style[property]]),
+  ) as Record<StyleProperty, string>;
   const hadDraggingAttribute = source.hasAttribute('data-comins-sortable-dragging');
   const draggingAttribute = source.getAttribute('data-comins-sortable-dragging');
   const hadRejectionAttribute = source.hasAttribute('data-comins-sortable-rejection');
   const rejectionAttribute = source.getAttribute('data-comins-sortable-rejection');
   const originalParent = source.parentElement;
   const originalNext = source.nextSibling;
-  const activeElement = source.ownerDocument.activeElement;
-  const focusTarget = activeElement !== null && source.contains(activeElement)
-    ? activeElement
-    : null;
+  let focusTarget: Element | null = null;
+  // Reinserting the source drops the focus inside it, so remember the latest one.
+  const rememberFocus = (): void => {
+    const focused = source.ownerDocument.activeElement;
+    if (focused !== null && source.contains(focused)) focusTarget = focused;
+  };
+  rememberFocus();
   let disposed = false;
+  // The value feedback last wrote for each source property. A different current value
+  // was written by the application meanwhile and must survive cleanup.
+  const writtenStyles = {} as Record<StyleProperty, string>;
+  const rememberWrittenStyles = (properties: readonly StyleProperty[]): void => {
+    for (const property of properties) writtenStyles[property] = styledSource.style[property];
+  };
+  const isApplicationStyle = (property: StyleProperty): boolean => (
+    styledSource.style[property] !== writtenStyles[property]
+  );
+  // Take over what the application wrote since the last record as the value to restore.
+  const keepApplicationStyles = (properties: readonly StyleProperty[]): void => {
+    const changed = new Set(properties.filter(isApplicationStyle));
+    for (const shorthand of SHORTHANDS) {
+      const parts: readonly StyleProperty[] = SHORTHAND_PARTS[shorthand];
+      // Without any part the application removed the whole value or wrote a CSS variable.
+      if (!parts.some((part) => changed.has(part)) || parts.every((part) => !styledSource.style[part])) continue;
+      // The drag cannot mark the behavior part, so it does not tell whether all were written.
+      if (parts.every((part) => changed.has(part) || part === 'transitionBehavior')) {
+        changed.add(shorthand);
+        for (const part of parts) changed.add(part);
+        continue;
+      }
+      // Otherwise the parts describe the value. Only an original variable stays as well,
+      // because its own parts read as empty; the changed parts are written over it.
+      changed.delete(shorthand);
+      if (!originalStyles[shorthand].includes('var(')) originalStyles[shorthand] = '';
+    }
+    for (const property of changed) originalStyles[property] = styledSource.style[property];
+  };
+  let callbackRunning = false;
+  const restoreStyles = (): void => {
+    if (!callbackRunning) keepApplicationStyles(STYLE_PROPERTIES);
+    const restore = (property: StyleProperty): void => {
+      if (styledSource.style[property] !== originalStyles[property]) {
+        styledSource.style[property] = originalStyles[property];
+      }
+    };
+    FEEDBACK_PROPERTIES.forEach(restore);
+    for (const shorthand of SHORTHANDS) {
+      for (const part of SHORTHAND_PARTS[shorthand]) {
+        // An empty part would clear a shorthand that holds a CSS variable.
+        if (originalStyles[part] || !originalStyles[shorthand]) restore(part);
+      }
+    }
+  };
 
   placeholder.classList.add('comins-sortable__placeholder');
   for (const className of placeholderClassNames(options.className)) {
@@ -117,11 +232,11 @@ export function createFeedback(
   styledDragElement.style.height = `${detachedPreview ? rect.height : height}px`;
   styledDragElement.style.left = `${rect.left}px`;
   styledDragElement.style.top = `${rect.top}px`;
-  styledDragElement.style.margin = '0';
+  styledDragElement.style.margin = NO_MARGIN;
   styledDragElement.style.pointerEvents = 'none';
   styledDragElement.style.position = 'fixed';
   styledDragElement.style.transform = 'translate(0px, 0px)';
-  styledDragElement.style.transition = 'none';
+  styledDragElement.style.transition = NO_TRANSITION;
   styledDragElement.style.zIndex = '2147483647';
   if (detachedPreview) {
     // The snapshot is already in viewport units; inherited min/max sizes must
@@ -134,6 +249,7 @@ export function createFeedback(
   }
 
   const moveFixed = fixedLayout === null ? null : fixedFeedbackMover(styledDragElement, rect, detachedPreview);
+  rememberWrittenStyles(STYLE_PROPERTIES);
 
   const renderers: Array<{ render: SortableFeedbackRenderer; container: HTMLElement; handle?: SortableFeedbackHandle }> = [];
   const addRenderer = (host: Element, render: SortableFeedbackRenderer | undefined): void => {
@@ -173,9 +289,7 @@ export function createFeedback(
       dragElement.remove();
     }
     if (mode === 'move') {
-      for (const property of FEEDBACK_PROPERTIES) {
-        styledSource.style[property] = originalStyles[property];
-      }
+      restoreStyles();
       if (hadDraggingAttribute) {
         source.setAttribute('data-comins-sortable-dragging', draggingAttribute ?? '');
       } else {
@@ -187,8 +301,11 @@ export function createFeedback(
         source.removeAttribute('data-comins-sortable-rejection');
       }
     }
-    if (isFocusable(focusTarget)) {
-      focusTarget.focus();
+    // Return focus only when moving the source dropped it. Focus that the application
+    // or the user placed elsewhere during the drag stays there.
+    const focused = source.ownerDocument.activeElement;
+    if (isFocusable(focusTarget) && (focused === null || focused === source.ownerDocument.body)) {
+      focusTarget.focus({ preventScroll: true });
     }
     if (errors.length > 0) throw errors[0];
   };
@@ -223,12 +340,31 @@ export function createFeedback(
         renderer.handle?.update?.(contextFor(renderer.container));
       }
     },
+    rememberFocus,
     move(pointer) {
+      if (!detachedPreview) keepApplicationStyles(MOVED_PROPERTIES);
       if (moveFixed !== null) moveFixed(pointer.deltaX, pointer.deltaY);
       else styledDragElement.style.transform = `translate(${pointer.deltaX}px, ${pointer.deltaY}px)`;
+      if (!detachedPreview) rememberWrittenStyles(MOVED_PROPERTIES);
+    },
+    runCallback(callback) {
+      if (disposed) {
+        callback();
+        return;
+      }
+      keepApplicationStyles(STYLE_PROPERTIES);
+      rememberWrittenStyles(STYLE_PROPERTIES);
+      callbackRunning = true;
+      try {
+        callback();
+      } finally {
+        callbackRunning = false;
+        if (!disposed) rememberWrittenStyles(STYLE_PROPERTIES);
+      }
     },
     place(parent, before) {
       parent.insertBefore(placeholder, before);
+      followSourceDisplay(parent);
     },
     clear() {
       placeholder.remove();
@@ -247,6 +383,7 @@ export function createFeedback(
       }
     },
     rollback() {
+      rememberFocus();
       // Roll back only within the source/destination owned by this gesture.
       // The consumer may have relocated the source while handling onChange.
       const currentParent = source.parentElement;
@@ -293,6 +430,16 @@ function placeholderClassNames(className: string | undefined): readonly string[]
   return className === undefined ? [] : className.trim().split(/\s+/).filter(Boolean);
 }
 
+/** The display that gives the placeholder the box of the item, or null when it has one. */
+function placeholderDisplay(source: string, placeholder: string): string | null {
+  const isInline = (display: string): boolean => display.startsWith('inline');
+  if (/^(?:block|flex|grid|flow-root|list-item|table)$/.test(source)) {
+    return isInline(placeholder) ? 'block' : null;
+  }
+  if (/^inline-/.test(source)) return /^inline-/.test(placeholder) ? null : 'inline-block';
+  return null;
+}
+
 function asStyledElement(element: Element): StyledElement {
   if (!('style' in element)) {
     throw new SortableError('INVALID_ELEMENT');
@@ -300,6 +447,6 @@ function asStyledElement(element: Element): StyledElement {
   return element as StyledElement;
 }
 
-function isFocusable(element: Element | null): element is Element & { focus(): void } {
+function isFocusable(element: Element | null): element is Element & { focus(options?: FocusOptions): void } {
   return element !== null && 'focus' in element && typeof element.focus === 'function';
 }

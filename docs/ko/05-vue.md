@@ -29,6 +29,10 @@ const items = ref<Item[]>([
 Area는 scope를 공유합니다. 전체 불변 transaction은 `SortableRoot`의 `@change`,
 애플리케이션 오류 경계는 `:on-error`에서 처리합니다.
 
+0.1.9보다 뒤에 나오는 버전에서는 바뀐 `item-key`가 기존 item에 중복 ID를 만들면 갱신 중
+`DUPLICATE_ITEM_ID` 오류가 발생합니다. 공통 규칙과 예외는 [Svelte](06-svelte.md)를
+참고합니다.
+
 `tag`에는 HTML tag 또는 component host를 지정하고 `componentProps`에는 host
 속성을 전달합니다. 사용자 component는 adapter가 등록할 실제 element를 전달해야
 합니다.

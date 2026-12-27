@@ -10,6 +10,11 @@ export function createBatchedItemIdReader(prepare: () => ItemIdReader): ItemIdRe
   return read;
 }
 
+/** Whether a framework adapter created the reader. */
+export function isBatchedItemIdReader(reader: ItemIdReader): boolean {
+  return prepareBatch.has(reader);
+}
+
 export function itemIdReaderForPass(source: { getItemId: ItemIdReader }): ItemIdReader {
   const prepare = prepareBatch.get(source.getItemId);
   if (prepare === undefined) return (element) => source.getItemId(element);

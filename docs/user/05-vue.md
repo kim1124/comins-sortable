@@ -30,6 +30,10 @@ const items = ref<Item[]>([
 share its scope. Use `@change` on `SortableRoot` for the complete immutable
 transaction and `:on-error` for an application error boundary.
 
+In versions after 0.1.9, a changed `item-key` that gives existing items duplicate IDs
+throws `DUPLICATE_ITEM_ID` during the update. See
+[Svelte](06-svelte.md) for the shared rule and its exceptions.
+
 Use `tag` for an intrinsic tag or component host and `componentProps` for host
 attributes. The host must forward its element so the adapter can register it.
 

@@ -13,7 +13,7 @@ import type {
   SortableDragOverlayOptions,
 } from '../core/model.js';
 import type { FrameworkAreaBinding } from '../framework/bindings.js';
-import { createPositionalItemIdReader, resolveItemId } from '../framework/item-key.js';
+import { createPositionalItemIdReader, itemKeyChanged, rememberItemKey, resolveItemId, type ItemKeyUse } from '../framework/item-key.js';
 import type { VueSortableController } from './context.js';
 
 export interface VueAreaLifecycleProps<T> {
@@ -59,7 +59,16 @@ export function createVueAreaLifecycle<T>(options: {
   let ownsController = false;
   let unregister: (() => void) | null = null;
   let registeredOptions: SortableAreaOptions | null = null;
-  const readItemId = itemIdForElement(() => element, () => props);
+  // After a refused update the registration still has the previous key, but the new items.
+  let refused: { itemKey: ItemKey<T>; applied: ItemKey<T> } | null = null;
+  let keyRefused = false;
+  const readableProps = (): VueAreaLifecycleProps<T> => (
+    refused?.itemKey === props.itemKey ? { ...props, itemKey: refused.applied } : props
+  );
+  const createReader = () => itemIdForElement(() => element, readableProps);
+  let readItemId = createReader();
+  // Vue mutates one props object, so keep what the last applied key was.
+  let appliedKey = rememberItemKey(keyUse(props));
 
   const ensureController = (): VueSortableController<T> => {
     if (controller !== null) return controller;
@@ -75,7 +84,7 @@ export function createVueAreaLifecycle<T>(options: {
   };
   const register = (): void => {
     if (element === null || unregister !== null) return;
-    const binding = createBinding(() => props, () => element, options.emitModelValue);
+    const binding = createBinding(readableProps, () => element, options.emitModelValue);
     const nextOptions = areaOptions(props, readItemId);
     unregister = ensureController().registerArea(element, binding, nextOptions);
     registeredOptions = nextOptions;
@@ -85,21 +94,41 @@ export function createVueAreaLifecycle<T>(options: {
     update(nextProps) {
       const areaChanged = registeredOptions !== null && registeredOptions.areaId !== nextProps.areaId;
       props = nextProps;
+      refused = null;
       if (areaChanged) {
         disposeRegistration();
         register();
+        appliedKey = rememberItemKey(keyUse(props));
+        keyRefused = false;
         return;
       }
+      const previousReader = readItemId;
+      // New item objects cannot be compared, so a refused key is checked until one is accepted.
+      const keyChanged = itemKeyChanged(appliedKey, keyUse(props))
+        || (keyRefused && appliedKey.itemKey !== props.itemKey);
+      // Core validates IDs only when the reader changes, so replace it with the key.
+      if (keyChanged) readItemId = createReader();
       const nextOptions = areaOptions(props, readItemId);
       if (unregister !== null && registeredOptions !== null) {
-        if (!sameOptions(registeredOptions, nextOptions)) {
-          ensureController().updateArea(props.areaId, nextOptions);
+        if (keyChanged || !sameOptions(registeredOptions, nextOptions)) {
+          try {
+            ensureController().updateArea(props.areaId, nextOptions);
+          } catch (error) {
+            readItemId = previousReader;
+            if (keyChanged) {
+              refused = { itemKey: props.itemKey, applied: appliedKey.itemKey };
+              keyRefused = true;
+            }
+            throw error;
+          }
           registeredOptions = nextOptions;
         } else if (nextOptions.animation !== false && nextOptions.animation !== undefined) {
           ensureController().refreshArea?.(props.areaId);
         }
       }
       register();
+      appliedKey = rememberItemKey(keyUse(props));
+      keyRefused = false;
     },
     setElement(nextElement) {
       if (element === nextElement) return;
@@ -117,6 +146,10 @@ export function createVueAreaLifecycle<T>(options: {
       this.setElement(null);
     },
   };
+}
+
+function keyUse<T>({ modelValue, itemKey }: VueAreaLifecycleProps<T>): ItemKeyUse<T> {
+  return { items: modelValue, itemKey };
 }
 
 function createBinding<T>(

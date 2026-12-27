@@ -52,10 +52,19 @@ controlled update boundary.
 `emptyInsertThreshold` expands the usable primary axis of an empty vertical or horizontal area whose
 primary size is 0. The default is `8`, and an empty area with `direction="auto"`
 resolves to vertical. It does not apply to grid areas, areas with a non-zero
-primary size, or areas whose width and height are both 0.
+primary size, or areas whose width and height are both 0. It also has no effect
+while the pointer is over an area that surrounds the empty area.
 `accept(context)` evaluates a destination once per pointer frame. Returning
 `false`, setting `disabled`, dropping outside, or failing controlled commit
 leaves the original order intact.
+
+After 0.1.9, a drop up to 32 CSS pixels past an end of a vertical or horizontal
+list still places the item at that end. The list must have been the destination
+just before, and the pointer must not be beside the list or over another area.
+Grid areas, `swap` or copying within the source area, reversed, right-to-left
+or wrapping lists, and lists that scroll or clip their content themselves or through a
+container keep cancelling there. The placeholder is visible
+only where a drop is possible.
 
 Playground:
 

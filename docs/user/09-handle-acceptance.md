@@ -116,6 +116,21 @@ sorting attempt is outside this guard.
 source groups may enter. `disabled` blocks a source or destination area at
 runtime and cancels an active owner drag.
 
+Nested areas can use different groups, such as a board that sorts columns and a
+card list inside each column. In versions after 0.1.9, an inner area is passed
+over when an area around it has the dragged item's group name, its own group name
+differs, and its `put` does not take the item. That outer area then handles the
+move. If the inner group takes the item, the move is still rejected when that
+area is disabled or its `accept` returns `false`. To let a column pass over card
+lists, give the lists a different group name instead of rejecting columns in
+`accept`.
+
+Once an inner area accepts the item, an area around it whose group does not take
+the item no longer blocks the move, and its `accept` is not called. If an outer
+group name or `put` blocked moves in nested areas in 0.1.9, put that rule on the
+nested areas. An outer area whose group takes the item can still refuse it with
+`accept`, and a disabled outer area still blocks the move.
+
 While the pointer is over a rejected destination or a non-sortable sibling in
 the same host, the target and drag preview expose
 `data-comins-sortable-rejection`. The default `styles.css` applies a red outline

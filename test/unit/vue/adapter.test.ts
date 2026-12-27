@@ -499,3 +499,54 @@ test('Vue lifecycle compares and forwards renderer functions without registratio
   assert.equal(updates[1]?.dragOverlay?.render, second);
   lifecycle.dispose();
 });
+
+for (const inline of [true, false]) test(`Vue reports an item key change that duplicates an ID of another area (inline group=${inline})`, () => {
+  type Keyed = Task & { code: string };
+  const platform = fakePlatform();
+  const controller = createVueSortableController<Keyed>({
+    getRootOptions: () => ({}),
+    createScope: (options) => createSortableScopeInternal(options, platform),
+  });
+  const mount = (areaId: string, modelValue: Keyed[]) => {
+    const element = fakeElement('UL', { ownerDocument: platform.document });
+    modelValue.forEach(() => element.appendChild(fakeElement('LI', {
+      ownerDocument: platform.document, attributes: { 'data-comins-sortable-item': '' },
+    })));
+    // Vue mutates one props object, so the previous key is gone once the update hook runs.
+    const props = {
+      areaId, modelValue, itemKey: 'id' as 'id' | 'code' | ((item: Keyed) => string), group: { name: 'tasks' } as string | { name: string },
+    };
+    if (!inline) props.group = 'tasks';
+    const lifecycle = createVueAreaLifecycle<Keyed>({ controller, props: () => props, emitModelValue: () => undefined });
+    lifecycle.setElement(element as unknown as HTMLElement);
+    return (itemKey: typeof props.itemKey, copy = false) => {
+      props.itemKey = itemKey;
+      if (copy) props.modelValue = modelValue.map((item) => ({ ...item }));
+      if (inline) props.group = { name: 'tasks' };
+      lifecycle.update(props);
+    };
+  };
+  const updateTodo = mount('todo', [{ id: 'a', code: 'x' }]);
+  const updateDone = mount('done', [{ id: 'x', code: 'y' }]);
+  // A refused key is not kept: another area whose IDs are checked with it still updates.
+  assert.throws(() => updateTodo('code'), hasCode('DUPLICATE_ITEM_ID'));
+  updateDone('code');
+  updateDone('id');
+  updateTodo((item) => item.id);
+  assert.throws(() => updateTodo((item) => item.code), hasCode('DUPLICATE_ITEM_ID'));
+  // New item objects cannot be compared with the previous ones, but the key was refused.
+  assert.throws(() => updateTodo((item) => item.code, true), hasCode('DUPLICATE_ITEM_ID'));
+  updateDone('code');
+  updateDone('id');
+  // Going back to the applied key ends the extra checks: equal IDs do not read the group again.
+  updateTodo('id');
+  assert.throws(() => updateTodo('code'), hasCode('DUPLICATE_ITEM_ID'));
+  updateTodo('id');
+  const reads: string[] = [];
+  updateDone((item) => { reads.push(item.id); return item.id; });
+  reads.length = 0;
+  updateTodo((item) => item.id);
+  assert.deepEqual(reads, []);
+  updateTodo((item) => item.id);
+  controller.destroy();
+});

@@ -254,3 +254,54 @@ test('rollback preserves an owner addition and an item moved outside affected ar
   assert.deepEqual(fixture.ids('done'), []);
   assert.equal(moved.parentElement, outside);
 });
+
+/** Record which nodes are attached again, since reattaching resets inner scroll, frames and media. */
+function trackInsertions(parent: ReturnType<typeof fakeElement>): string[] {
+  const inserted: string[] = [];
+  const insertBefore = parent.insertBefore.bind(parent);
+  parent.insertBefore = ((child: Element, reference: Node | null) => {
+    inserted.push(child.getAttribute('data-sortable-id') ?? child.tagName);
+    return insertBefore(child, reference);
+  }) as typeof parent.insertBefore;
+  return inserted;
+}
+
+test('a reorder and its rollback attach only the moved item', () => {
+  const fixture = domFixture({ todo: ['a', 'b', 'c', 'd'] });
+  const inserted = trackInsertions(fixture.areas.todo!);
+  const transaction = createDomTransaction(fixture.registry);
+  transaction.apply({
+    operation: 'reorder', itemId: 'a', source: { areaId: 'todo', index: 0 }, destination: { areaId: 'todo', index: 2 },
+    orders: [{ areaId: 'todo', itemIds: ['b', 'c', 'a', 'd'] }],
+  });
+  assert.deepEqual(fixture.ids('todo'), ['b', 'c', 'a', 'd']);
+  assert.deepEqual(inserted, ['a']);
+  transaction.rollback();
+  assert.deepEqual(fixture.ids('todo'), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(inserted, ['a', 'a']);
+});
+
+test('a transfer out of the front of a list leaves the other items attached', () => {
+  const fixture = domFixture({ todo: ['b', 'a'], done: ['c'] });
+  const todo = trackInsertions(fixture.areas.todo!);
+  const done = trackInsertions(fixture.areas.done!);
+  createDomTransaction(fixture.registry).apply(transferChange('b', 'todo', 0, 'done', 1));
+  assert.deepEqual(fixture.ids('done'), ['c', 'b']);
+  assert.deepEqual([todo, done], [[], ['b']]);
+});
+
+test('a divider between items keeps its place through a reorder and its rollback', () => {
+  const fixture = domFixture({ todo: ['a', 'b', 'c', 'd'] });
+  const todo = fixture.areas.todo!;
+  const divider = fakeElement('HR', { ownerDocument: todo.ownerDocument });
+  todo.insertBefore(divider, todo.children[2]!);
+  const order = () => Array.from(todo.children).map((child) => child.getAttribute('data-sortable-id') ?? child.tagName);
+  const transaction = createDomTransaction(new Map([['todo', { element: todo, item: '[data-sortable-id]' }]]));
+  transaction.apply({
+    operation: 'reorder', itemId: 'b', source: { areaId: 'todo', index: 1 }, destination: { areaId: 'todo', index: 0 },
+    orders: [{ areaId: 'todo', itemIds: ['b', 'a', 'c', 'd'] }],
+  });
+  assert.deepEqual(order(), ['b', 'a', 'HR', 'c', 'd']);
+  transaction.rollback();
+  assert.deepEqual(order(), ['a', 'b', 'HR', 'c', 'd']);
+});

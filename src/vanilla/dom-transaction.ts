@@ -14,10 +14,13 @@ export type DomTransactionRegistry = ReadonlyMap<string, Element | DomTransactio
 interface MoveDomSnapshot {
   operation: 'move';
   areas: readonly {
+    registered: Element | DomTransactionArea;
     parent: Element;
     items: readonly Element[];
     boundary: Element | null;
   }[];
+  /** Items the change moved, in document order, with the node that followed each one. */
+  moved: readonly { element: Element; parent: Element; next: Node | null }[];
 }
 
 interface CopyDomSnapshot {
@@ -121,18 +124,44 @@ export function createDomTransaction(registry: DomTransactionRegistry): DomTrans
         if (elements.has(itemId)) throw new SortableError('DUPLICATE_ITEM_ID');
         elements.set(itemId, element);
       }
-      return { parent, items, boundary: trailingBoundary(parent, items) };
+      return {
+        registered: registered as Element | DomTransactionArea,
+        parent,
+        items,
+        boundary: trailingBoundary(parent, items),
+      };
     });
-    snapshot = { operation: 'move', areas: affected };
+    const movedElements = new Set([
+      ...(change.itemIds ?? [change.itemId]),
+      ...(change.operation === 'swap' ? [change.swapItemId] : []),
+    ].map((itemId) => elements.get(itemId)));
+    snapshot = {
+      operation: 'move',
+      areas: affected,
+      moved: affected.flatMap(({ parent, items }) => items
+        .filter((element) => movedElements.has(element))
+        .map((element) => ({ element, parent, next: nextOwnedSibling(element) }))),
+    };
     for (const order of change.orders) {
       const registered = registry.get(order.areaId);
       const parent = areaElement(registered);
       const currentItems = directItems(registered);
       const boundary = trailingBoundary(parent, currentItems);
-      for (const itemId of order.itemIds) {
+      const next = order.itemIds.map((itemId) => {
         const element = elements.get(itemId);
         if (element === undefined) throw new SortableError('INVALID_ELEMENT');
-        parent.insertBefore(element, boundary);
+        return element;
+      });
+      // Reinserting an element resets its inner scroll, frames and media, so leave
+      // every item the change did not move attached where it is.
+      for (let index = next.length - 1; index >= 0; index -= 1) {
+        const element = next[index] as Element;
+        if (movedElements.has(element)) parent.insertBefore(element, next[index + 1] ?? boundary);
+      }
+      const expected = new Set(next);
+      const placed = directItems(registered).filter((element) => expected.has(element));
+      if (next.some((element, index) => placed[index] !== element)) {
+        for (const element of next) parent.insertBefore(element, boundary);
       }
     }
   };
@@ -144,6 +173,11 @@ export function createDomTransaction(registry: DomTransactionRegistry): DomTrans
     }
     if (snapshot.operation === 'copy') {
       snapshot.copy.remove();
+      snapshot = null;
+      preparedCopy = null;
+      return;
+    }
+    if (undoMoves(snapshot)) {
       snapshot = null;
       preparedCopy = null;
       return;
@@ -174,6 +208,37 @@ export function createDomTransaction(registry: DomTransactionRegistry): DomTrans
       preparedCopy = null;
     },
   };
+}
+
+/** Put moved items back without touching the others. Fails when an owner also changed the areas. */
+function undoMoves(snapshot: MoveDomSnapshot): boolean {
+  const moved = new Set(snapshot.moved.map(({ element }) => element));
+  const parents = new Set(snapshot.areas.map(({ parent }) => parent));
+  const ownerChanged = snapshot.moved.some(({ element, parent, next }) => (
+    element.parentElement === null
+    || !parents.has(element.parentElement)
+    || (next !== null && next.parentNode !== parent && !moved.has(next as Element))
+  )) || snapshot.areas.some((area) => {
+    const current = directItems(area.registered).filter((element) => !moved.has(element));
+    const original = area.items.filter((element) => !moved.has(element));
+    return current.length !== original.length
+      || current.some((element, index) => element !== original[index]);
+  });
+  if (ownerChanged) return false;
+  for (const { element, parent, next } of [...snapshot.moved].reverse()) {
+    parent.insertBefore(element, next);
+  }
+  return true;
+}
+
+function nextOwnedSibling(element: Element): Node | null {
+  let next: Node | null = element.nextSibling;
+  while (
+    next !== null
+    && 'hasAttribute' in next
+    && (next as Element).hasAttribute('data-comins-sortable-placeholder')
+  ) next = next.nextSibling;
+  return next;
 }
 
 function isElement(value: unknown): value is Element {
