@@ -63,8 +63,8 @@ consumer class 또는 공개 CSS 변수를 재정의할 수 있습니다.
 보여줍니다. 스크롤 경계 피드백은 `auto-scroll` 예제에서 확인합니다.
 
 0.1.10부터 항목이 블록이나 인라인 블록으로 표시되면 Placeholder도 같은 방식으로 표시됩니다.
-`placeholder.className`에서 `display`를 따로 정하면 그 값을 따릅니다. `display: inline` 항목의
-Placeholder는 항목의 공간을 유지하지 않습니다.
+`placeholder.className`에서 `display`를 따로 정하면 그 값을 따릅니다. 블록 목록의 일반
+`<span>`처럼 Placeholder 자체가 `display: inline`이면 항목의 공간을 유지하지 않습니다.
 
 Placeholder는 consumer item 데이터를 복사하지 않습니다. drop, cancel, error,
 unmount 또는 destroy의 모든 종료 경로에서 제거됩니다.

@@ -98,6 +98,6 @@ animation, placeholder, rollback 상태를 모두 해제합니다.
 전달될 수 있습니다. React의 `onClickCapture`는 root에서 실행되므로 item에 지정해도
 호출됩니다. item 동작에는 `onClick`을 사용합니다.
 
-앱이 `onDragStart`에서 플래그를 켜 이 click을 무시하고 click 처리기에서만 플래그를 끈다면, 플래그를
-제거하거나 다음 `pointerdown`에서 끕니다. 이 click이 더는 오지 않으므로 그대로 두면 다음 정상
-클릭이 무시됩니다.
+앱이 `onDragStart`에서 플래그를 켜 이 click을 무시하고 item의 click 처리기에서만 플래그를 끈다면, 다음
+`pointerdown`에서도 플래그를 꺼야 합니다. 이 click이 더는 item에 오지 않으므로 그대로 두면 다음
+정상 클릭이 무시됩니다.

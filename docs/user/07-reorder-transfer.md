@@ -66,7 +66,9 @@ The placeholder is visible only where a drop is possible.
 These keep cancelling there:
 
 - grid areas, and `swap` or copying within the source area
-- reversed or right-to-left lists, and lists on several lines or with `flex-wrap`
+- lists without another visible item, including empty lists
+- reversed or right-to-left lists
+- lists on several lines, or with `flex-wrap: wrap` or `wrap-reverse`
 - lists where an item that is not dragged or the placeholder is `display: inline`
 - lists where an item that is not dragged is an SVG element
 - lists that scroll or clip their content themselves or through a container

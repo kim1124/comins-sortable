@@ -63,8 +63,9 @@ dashed insertion markers, then shows rejection hiding the marker and outlining
 the target and dragged item. Use `auto-scroll` for scroll-boundary feedback.
 
 Since 0.1.10, when the item is shown as a block or an inline block, the placeholder is
-shown the same way, unless `placeholder.className` sets another `display`. The
-placeholder of a `display: inline` item does not keep the item's space.
+shown the same way, unless `placeholder.className` sets another `display`. A
+placeholder that is itself `display: inline`, such as that of a plain `<span>` in a
+block list, does not keep the item's space.
 
 The placeholder does not copy consumer item data. It is removed on every drop,
 cancel, error, unmount, or destroy path.
