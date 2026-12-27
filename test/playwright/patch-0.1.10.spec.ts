@@ -292,9 +292,10 @@ for (const [name, query, id, edge, offset, beside, order] of [
         .filter((child) => !child.hasAttribute('data-comins-sortable-dragging'))
         .map((child) => child === element ? 'c' : child.getAttribute('data-sortable-id')).join(''));
       // A move inside the list shows that it is the destination before the pointer leaves it.
-      await drag.moveBefore('list', 'b');
+      // The item is not at an end yet, so leaving the list has to move it.
+      await drag.moveBefore('list', 'e');
       await expect(placeholder).toBeVisible();
-      await expect.poll(shown).toBe('acbde');
+      await expect.poll(shown).toBe('abdce');
       await page.evaluate(() => window.addEventListener('pointermove', ({ clientX, clientY }) => {
         document.documentElement.dataset.pointer = `${clientX},${clientY}`;
       }, true));
