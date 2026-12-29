@@ -88,3 +88,17 @@ test('release prose preserves literal dollar replacement tokens', () => {
     assert.ok(readFileSync(join(root, 'README.md'), 'utf8').includes('Literal $1 and $& tokens.'));
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('README keeps the first four highlights and the other documents keep all of them', () => {
+  const root = fixture();
+  try {
+    const path = join(root, 'CHANGELOG.md');
+    writeFileSync(path, readFileSync(path, 'utf8')
+      .replace('- Future feature.', ['One.', 'Two\n  wrapped.', 'Three.', 'Four.', 'Five.', 'Six.'].map((text) => `- ${text}`).join('\n')));
+    assert.equal(run(root, '--write').status, 0);
+    const readme = readFileSync(join(root, 'README.md'), 'utf8');
+    assert.match(readme, /- One\.\n- Two\n  wrapped\.\n- Three\.\n- Four\.\n\n2 more changes are in the changelog\./);
+    assert.doesNotMatch(readme, /Five|Six/);
+    for (const file of ['docs/README.md', 'docs/releases/latest.md']) assert.match(readFileSync(join(root, file), 'utf8'), /- Six\./);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

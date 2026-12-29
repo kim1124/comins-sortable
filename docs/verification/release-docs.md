@@ -7,7 +7,7 @@
 
 1. CHANGELOG의 `Unreleased` 변경을 새 `## 0.x.y` 절로 옮긴다. 아직 게시하지 않은
    후보에는 배포일을 쓰지 않는다. `### Highlights`와 `### 주요 변경`에 각각 영문·국문
-   요약을 bullet로 작성하고, 상세 변경과 알려진 제한을 같은 버전 절에 기록한다.
+   요약을 bullet로 작성하되 사용자가 확인하거나 바꿔야 할 항목을 맨 앞에 두고, 상세 변경과 알려진 제한을 같은 버전 절에 기록한다.
 2. `docs/verification/0.x.y-local-validation.md`를 작성한다. 현재 코드·기록된 증거·
    새 검증·실패·미실행·배포 상태를 구분한다. 영향받은 사용자 가이드와 예제도 수정한다.
 3. 버전만 로컬에서 올린다. 다음 명령은 commit/tag/push/publish를 만들지 않는다.
@@ -17,7 +17,7 @@
    ```
 
 4. npm `version` lifecycle이 새 manifest 버전을 읽어 `npm run docs:sync`를 실행한다.
-   README 제목 바로 아래 영문 요약, 문서 인덱스의 영문·국문 요약,
+   README의 `Demo` 다음 영문 요약(앞의 4개 항목), 문서 인덱스의 영문·국문 요약,
    `docs/releases/latest.md`의 전체 변경 사항이 생성된다. 생성 블록 밖의 문구는 유지한다.
    `package.json`의 `files`에서 해당 버전의 검증 기록 경로도 함께 갱신한다.
 5. `npm run check:docs`와 변경에 맞는 검증을 실행한다. `npm run verify`에도
