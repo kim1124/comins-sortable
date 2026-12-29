@@ -88,11 +88,28 @@ function playgroundIds() {
   return [...block.matchAll(/'([^']+)'/g)].map((match) => match[1]);
 }
 
+test('points absolute repository links in the README at existing files', () => {
+  const links = [...read('README.md').matchAll(
+    /https:\/\/(?:github\.com\/kim1124\/comins-sortable\/blob|raw\.githubusercontent\.com\/kim1124\/comins-sortable)\/main\/([^)\s"#?]+)/g,
+  )].map((match) => match[1]);
+  assert.ok(links.length > 0);
+  assert.deepEqual(relativeLinks('README.md'), []);
+  for (const path of links) assert.ok(existsSync(join(root, path)), path);
+});
+
 test('documents a built local Playground and keeps installation before quick start', () => {
   const readme = read('README.md');
   const installation = readme.indexOf('## Installation');
   const playground = readme.indexOf('## Run the Playground locally');
-  const quickStart = readme.indexOf('## Quick Start with React');
+  const quickStart = readme.indexOf('## Quick Start\n');
+  const { version } = JSON.parse(read('package.json'));
+  const headings = [...readme.matchAll(/^## .+$/gm)].map(([heading]) => heading);
+
+  assert.deepEqual(headings, [
+    '## Demo', `## What's new in ${version}`, '## Installation', '## Quick Start',
+    '## Choose an adapter', '## Features', '## Browser support and limits', '## Documentation',
+    '## Run the Playground locally', '## License and support',
+  ]);
 
   assert.ok(installation >= 0);
   assert.ok(playground > installation);

@@ -3,6 +3,8 @@
 <!-- release-summary:start -->
 ## 0.1.10 changes / 주요 변경
 
+- Behavior change: once an inner area accepts an item, an area around it whose group does not take the item no longer blocks the move. If an outer group name or `put` blocked inner moves, put that rule on the inner areas. An outer area whose group takes the item can still refuse it with `accept`, and a disabled outer area still blocks the move.
+- Check your app: if an item click handler uses a flag to ignore the click after a drag, remove the flag from that handler. The click no longer reaches it, so the flag would swallow the next click instead. Keep the flag in handlers that run before the area, such as React `onClickCapture`; they still receive the click.
 - Fix nested boards whose columns and cards use different groups: cards now sort and move inside a column, and columns can pass over cards.
 - Stop the click that a browser sends after a drag from opening links or running item click handlers.
 - Fix wrong insertion positions in lists that contain `display: none` items.
@@ -13,9 +15,9 @@
 - Fix a move to the first or last place being cancelled when the pointer goes slightly past that end of a list.
 - Fix the first insertion position with `swapThreshold` in another area, and multi-drag selections left behind after a transfer.
 - Fix the Svelte action keeping the previous `item` selector when only that option changes.
-- Behavior change: once an inner area accepts an item, an area around it whose group does not take the item no longer blocks the move. If an outer group name or `put` blocked inner moves, put that rule on the inner areas. An outer area whose group takes the item can still refuse it with `accept`, and a disabled outer area still blocks the move.
-- Check your app: if an item click handler uses a flag to ignore the click after a drag, remove the flag from that handler. The click no longer reaches it, so the flag would swallow the next click instead. Keep the flag in handlers that run before the area, such as React `onClickCapture`; they still receive the click.
 
+- 동작 변경: 안쪽 영역이 항목을 받으면, 그 항목의 그룹을 받지 않는 바깥 영역은 더 이상 이동을 막지 않습니다. 바깥 그룹 이름이나 `put`으로 안쪽 이동을 막았다면 그 조건을 안쪽 영역으로 옮깁니다. 그룹을 받는 바깥 영역의 `accept`와 비활성인 바깥 영역은 지금처럼 이동을 막습니다.
+- 확인할 점: 드래그 뒤의 click을 플래그로 무시하는 항목의 click 처리기가 있다면, 그 처리기에서 플래그를 제거합니다. 그 click이 더는 오지 않아 대신 다음 클릭이 무시됩니다. React `onClickCapture`처럼 영역보다 먼저 실행되는 처리기에는 click이 계속 오므로 플래그를 유지합니다.
 - 컬럼과 카드의 그룹이 다른 중첩 보드에서 카드가 컬럼 안에서 정렬·이동되지 않고, 컬럼이 카드 위를 지나지 못하던 문제를 수정했습니다.
 - 드래그가 끝난 뒤 브라우저가 보내는 click으로 링크가 열리거나 항목의 click 처리기가 실행되지 않게 했습니다.
 - `display: none` 항목이 있는 목록에서 삽입 위치가 어긋나던 문제를 수정했습니다.
@@ -26,8 +28,6 @@
 - 목록의 맨 앞이나 맨 끝으로 옮길 때 포인터가 목록 끝을 조금만 벗어나도 이동이 취소되던 문제를 수정했습니다.
 - 다른 영역에 처음 들어갈 때 `swapThreshold`의 삽입 위치가 어긋나던 문제와, 이동 뒤 `multiDrag` 선택이 남던 문제를 수정했습니다.
 - Svelte 액션에서 `item` 선택자만 바꾸면 이전 선택자가 남던 문제를 수정했습니다.
-- 동작 변경: 안쪽 영역이 항목을 받으면, 그 항목의 그룹을 받지 않는 바깥 영역은 더 이상 이동을 막지 않습니다. 바깥 그룹 이름이나 `put`으로 안쪽 이동을 막았다면 그 조건을 안쪽 영역으로 옮깁니다. 그룹을 받는 바깥 영역의 `accept`와 비활성인 바깥 영역은 지금처럼 이동을 막습니다.
-- 확인할 점: 드래그 뒤의 click을 플래그로 무시하는 항목의 click 처리기가 있다면, 그 처리기에서 플래그를 제거합니다. 그 click이 더는 오지 않아 대신 다음 클릭이 무시됩니다. React `onClickCapture`처럼 영역보다 먼저 실행되는 처리기에는 click이 계속 오므로 플래그를 유지합니다.
 
 [Release notes](./releases/latest.md) · [검증·배포 상태](./verification/0.1.10-local-validation.md)
 
@@ -38,15 +38,24 @@ plans and design records.
 
 이 디렉터리는 현재 사용자 가이드와 과거 구현 계획·설계 기록을 분리합니다.
 
+## Known limitation
+
+A previous native Safari 26.6.2 check recorded retained body-text selection
+after title-origin dragging in the React Playground. Native Safari has not
+been revalidated for this candidate. The [handle guide](./user/09-handle-acceptance.md) describes
+the open issue and the default dedicated-handle mode.
+
+이전 실제 Safari 26.6.2 검사에서 React Playground 제목 드래그 후 본문 선택이
+남는 결함을 기록했습니다. 이번 후보에서 실제 Safari를 다시 검증하지는 않았습니다. [핸들 가이드](./ko/09-handle-acceptance.md)에 미해결 상태와
+기본 전용 핸들 방식을 안내합니다.
+
+## User guides
+
 The user guides describe Comins Sortable's public APIs. Use the
 repository Playground to try multi-drag, thresholds, grid, and swap.
 
 사용자 가이드는 Comins Sortable의 공개 API 사용법을 설명합니다.
 저장소 Playground에서 다중 드래그, threshold, grid, swap을 확인할 수 있습니다.
-
-See [versioning and documentation automation](https://github.com/kim1124/comins-sortable/blob/main/docs/verification/release-docs.md) for future releases.
-
-## User guides
 
 | English | 한국어 | Playground examples |
 | --- | --- | --- |
@@ -100,18 +109,35 @@ React·Vue·Svelte의 **목록별 상태 제어**(`nested-controlled`)에서는 
 [Playground 미리보기](./playground-preview.md)에는 빈 슬롯 목록 복귀, 드래그 시작
 영역 전환, 허용·거부 CSS 비교도 담았습니다.
 
-## Known limitation
+Vanilla uses **Per-list DOM updates** on the same route: it reorders child DOM
+and calls `refreshArea`. The descriptions and API labels follow the selected adapter.
 
-A previous native Safari 26.6.2 check recorded retained body-text selection
-after title-origin dragging in the React Playground. Native Safari has not
-been revalidated for this candidate. The [handle guide](./user/09-handle-acceptance.md) describes
-the open issue and the default dedicated-handle mode.
+같은 경로의 Vanilla 탭은 **목록별 DOM 갱신**입니다. 자식 DOM을 재배치한 뒤
+`refreshArea`를 호출합니다. 설명과 API 표시는 선택한 어댑터를 기준으로 합니다.
 
-이전 실제 Safari 26.6.2 검사에서 React Playground 제목 드래그 후 본문 선택이
-남는 결함을 기록했습니다. 이번 후보에서 실제 Safari를 다시 검증하지는 않았습니다. [핸들 가이드](./ko/09-handle-acceptance.md)에 미해결 상태와
-기본 전용 핸들 방식을 안내합니다.
+See [Playground reference and source files](./playground-reference.md) before reusing
+these examples in a documentation site. DOC 사이트에서 참조할 때는 위 문서의
+어댑터 구분, 소스 파일 구성과 실행 조건을 함께 확인합니다.
 
-## Verification records
+## Maintainer documentation
+
+See [versioning and documentation automation](https://github.com/kim1124/comins-sortable/blob/main/docs/verification/release-docs.md) for future releases.
+
+### Development verification
+
+[Clean-checkout and direct-interaction verification workflow](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/workflow.md)
+
+[Large-list performance and resource checks](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/next-quality-performance.md)
+
+## Historical records
+
+`superpowers/specs` and `superpowers/plans` preserve decisions and evidence from
+their recorded implementation stages. They are not current user guides.
+
+`superpowers/specs`와 `superpowers/plans`는 당시 구현 단계의 결정과 증거를
+보존하는 이력 문서이며 현재 사용자 가이드가 아닙니다.
+
+### Verification records
 
 - [0.1.7 staging completion and current registry status](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/0.1.7-local-validation.md)
 - [0.1.7 staging work stop and documentation record](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/reports/2026-10-25-0.1.7-staging-stop.md)
@@ -158,27 +184,3 @@ tarball·소비자·실제 Safari 검증을 이후 변경 소스의 결과로 �
 로컬 검증과 촬영이 배포 완료를 의미하지는 않습니다.
 0.1.3은 2026-09-22에 공개되었습니다. 위 배포 기록에서 실제 공개 파일·서명·출처·
 소비자 검증과 배포 종료 상태를 확인할 수 있습니다.
-
-## Historical records
-
-`superpowers/specs` and `superpowers/plans` preserve decisions and evidence from
-their recorded implementation stages. They are not current user guides.
-
-`superpowers/specs`와 `superpowers/plans`는 당시 구현 단계의 결정과 증거를
-보존하는 이력 문서이며 현재 사용자 가이드가 아닙니다.
-
-Vanilla uses **Per-list DOM updates** on the same route: it reorders child DOM
-and calls `refreshArea`. The descriptions and API labels follow the selected adapter.
-
-같은 경로의 Vanilla 탭은 **목록별 DOM 갱신**입니다. 자식 DOM을 재배치한 뒤
-`refreshArea`를 호출합니다. 설명과 API 표시는 선택한 어댑터를 기준으로 합니다.
-
-See [Playground reference and source files](./playground-reference.md) before reusing
-these examples in a documentation site. DOC 사이트에서 참조할 때는 위 문서의
-어댑터 구분, 소스 파일 구성과 실행 조건을 함께 확인합니다.
-
-## Development verification
-
-[Clean-checkout and direct-interaction verification workflow](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/workflow.md)
-
-[Large-list performance and resource checks](https://github.com/kim1124/comins-sortable/blob/bb1f8405e6cdef9ee98bf351e2f688c22bfc19a1/docs/verification/next-quality-performance.md)
