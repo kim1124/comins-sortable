@@ -19,6 +19,7 @@ import {
 } from './locale.js';
 import { message } from './messages.js';
 import { NestedExampleGuide } from './NestedExampleGuide.js';
+import { PaneResizer, PaneShellProvider, PaneToggle, usePaneShell } from './PaneShell.js';
 import { ExampleGuides } from './ExampleGuides.js';
 import { loadPlaygroundDemo } from '../adapters/registry.js';
 import { PlaygroundRuntimeHost } from '../playground/runtime-host.js';
@@ -51,6 +52,16 @@ const defaultValues: Readonly<Record<string, number>> = {
   'swap-threshold': 0.5,
 };
 
+const shellText = {
+  examplePane: { ko: '예제 실행 패널', en: 'Live example panel' },
+  noResults: { ko: '검색된 예제가 없습니다.', en: 'No matching examples.' },
+  resizeExample: { ko: '예제 패널 너비 조절', en: 'Resize example panel' },
+  resizeNavigation: { ko: '탐색 패널 너비 조절', en: 'Resize navigation panel' },
+  search: { ko: '예제 검색', en: 'Search examples' },
+  toggleExample: { ko: '예제 패널 접기/펼치기', en: 'Toggle example panel' },
+  toggleNavigation: { ko: '탐색 패널 접기/펼치기', en: 'Toggle navigation panel' },
+} as const satisfies Record<string, Record<PlaygroundLocale, string>>;
+
 async function loadDemoModule(route: PlaygroundRoute): Promise<PlaygroundDemoModule> {
   return loadPlaygroundDemo(route.adapterId);
 }
@@ -71,6 +82,9 @@ export function PlaygroundApp(): ReactElement {
   const [toggles, setToggles] = useState<Record<string, boolean>>(() => ({ ...defaultToggles }));
   const [values, setValues] = useState<Record<string, number>>(() => ({ ...defaultValues }));
   const [dragMode, setDragMode] = useState('handle');
+  const [exampleQuery, setExampleQuery] = useState('');
+  const shellRoot = useRef<HTMLDivElement | null>(null);
+  const paneShell = usePaneShell(shellRoot);
   const runtimeTarget = useRef<HTMLDivElement | null>(null);
   const runtimeHost = useRef<PlaygroundRuntimeHost | null>(null);
   const sourcePanel = useRef<HTMLElement | null>(null);
@@ -80,6 +94,14 @@ export function PlaygroundApp(): ReactElement {
   // Show the upward path used by the comparison instructions on every adapter.
   const threshold = values['swap-threshold'] ?? 0.5;
   const upwardBoundary = (toggles['invert-swap'] ? (1 - threshold) / 2 : (1 + threshold) / 2) * 100;
+  // Search only filters the visible navigation; every example route stays available.
+  const normalizedQuery = exampleQuery.trim().toLowerCase();
+  const matchesQuery = (exampleId: PlaygroundRoute['exampleId']): boolean => {
+    if (!normalizedQuery) return true;
+    const item = scenarioById(exampleId, route.adapterId);
+    return [exampleId, item.title.ko, item.title.en, ...item.api].some((value) => value.toLowerCase().includes(normalizedQuery));
+  };
+  const visibleScenarios = playgroundScenarios.filter((item) => matchesQuery(item.id));
 
   useEffect(() => {
     const canonical = playgroundPath(route);
@@ -190,8 +212,10 @@ export function PlaygroundApp(): ReactElement {
   };
 
   return (
-    <div className="cs-playground">
+    <div className="cs-playground" ref={shellRoot}>
+      <PaneShellProvider shell={paneShell}>
       <header className="cs-playground__header">
+        <PaneToggle controls="cs-playground-navigation-pane" label={shellText.toggleNavigation[locale]} pane="nav" />
         <a className="cs-playground__brand" href="/examples/simple/react">
           <img src="/comins-symbol.svg" width="40" height="40" alt="" style={{ flexShrink: 0 }} />
           <span>
@@ -213,8 +237,22 @@ export function PlaygroundApp(): ReactElement {
       </header>
 
       <div className="cs-playground__body">
-        <aside className="cs-playground__sidebar" aria-label={message('examples', locale)}>
+        <aside className="cs-playground__sidebar" aria-label={message('examples', locale)} data-cx-pg-pane="nav" id="cs-playground-navigation-pane">
           <p className="cs-playground__nav-label">{message('examples', locale)}</p>
+          <label className="cs-playground__search">
+            <input
+              type="search"
+              value={exampleQuery}
+              placeholder={shellText.search[locale]}
+              aria-label={shellText.search[locale]}
+              onChange={(event) => setExampleQuery(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') setExampleQuery('');
+                const first = visibleScenarios[0];
+                if (event.key === 'Enter' && normalizedQuery && first) navigate({ ...route, exampleId: first.id });
+              }}
+            />
+          </label>
           <div className="cs-playground__example-tabs" role="tablist" aria-orientation="vertical">
             {playgroundScenarios.map((item) => (
               <button
@@ -223,15 +261,18 @@ export function PlaygroundApp(): ReactElement {
                 role="tab"
                 aria-selected={item.id === route.exampleId}
                 className="cs-playground__example-tab"
+                hidden={!matchesQuery(item.id)}
                 onClick={() => navigate({ ...route, exampleId: item.id })}
               >
                 <span>{scenarioById(item.id, route.adapterId).title[locale]}</span>
               </button>
             ))}
           </div>
+          {visibleScenarios.length === 0 && <p className="cs-playground__search-empty" role="status">{shellText.noResults[locale]}</p>}
         </aside>
+        <PaneResizer controls="cs-playground-navigation-pane" label={shellText.resizeNavigation[locale]} pane="nav" />
 
-        <main className="cs-playground__main">
+        <main className="cs-playground__main cs-playground__main--split">
           <section className="cs-playground__intro">
             <div>
               <span className="cs-playground__route">examples / {route.exampleId}</span>
@@ -258,6 +299,16 @@ export function PlaygroundApp(): ReactElement {
             </button>
           </section>
 
+          {/* Right pane: adapter tabs, controls, the single runtime host, events and source.
+              These were already contiguous siblings, so DOM order is unchanged; below the
+              wide breakpoint the wrappers use `display: contents`. */}
+          <section className="cs-playground__aside cx-pg-aside" aria-label={shellText.examplePane[locale]} data-cx-pg-pane="aside" id="cs-playground-example-pane">
+          <div className="cx-pg-aside__bar">
+            <span className="cx-pg-aside__title">{shellText.examplePane[locale]}</span>
+            <PaneToggle controls="cs-playground-example-pane" label={shellText.toggleExample[locale]} pane="aside" />
+          </div>
+          <PaneResizer controls="cs-playground-example-pane" label={shellText.resizeExample[locale]} pane="aside" />
+          <div className="cx-pg-aside__body">
           <div className="cs-playground__adapter-tabs" role="tablist" aria-label={message('adapters', locale)}>
             {adapterIds.map((adapterId) => (
               <button
@@ -370,8 +421,11 @@ export function PlaygroundApp(): ReactElement {
               <pre><code>{source?.code}</code></pre>
             </section>
           )}
+          </div>
+          </section>
         </main>
       </div>
+      </PaneShellProvider>
     </div>
   );
 }

@@ -123,7 +123,14 @@ export async function movePointerToDropTarget(
           && Math.abs(livePoint.y - rect.top) <= 8
           && livePoint.x >= rect.left && livePoint.x <= rect.right));
       const liveHit = diagnostics.hitAreaIds.includes(destinationAreaId) || liveEmptyThreshold;
-      if (!liveHit && diagnostics.destinationRect !== undefined) {
+      const destination = diagnostics.destinationRect;
+      // A docked, scrolling Playground can shift the item while keeping the
+      // pointer inside the same area. A hit on that area is not a hit on the
+      // requested before-item. Re-aim at the real item rather than relaxing the assertion.
+      const missedBeforeItem = beforeId !== undefined && location?.beforeId !== beforeId
+        && destination !== undefined && (livePoint.y < destination.top || livePoint.y >= destination.bottom
+          || livePoint.x < destination.left || livePoint.x >= destination.right);
+      if ((!liveHit || missedBeforeItem) && destination !== undefined) {
         // Placeholder insertion can move the live target after the initial aim.
         // Re-aim only from current DOM geometry; stale placeholder ownership is insufficient.
         livePoint = {
