@@ -178,6 +178,61 @@ button:focus-visible, a:focus-visible { outline: 3px solid #68d8a7; outline-offs
 .cs-demo-nested-shell > strong { color: #52665d; font-size: 11px; }
 .cs-demo-list--nested { border-left: 2px solid #88bda5; padding-left: 10px; }
 
+/* ---------- Docs pane shell (cx-pg-): Comins Docs style on wide desktop ----------
+   Below 105rem the right-pane wrappers use `display: contents` and the pane controls are
+   hidden, so the stacked layout and current test viewports (<= 1600px) are unchanged.
+   Wide desktop: sticky header | left search + examples | center explanation/API |
+   right adapter tabs, controls, the single runtime host, events and source. */
+.cs-playground__aside, .cx-pg-aside__body { display: contents; }
+.cx-pg-aside__bar, .cx-pg-toggle, .cx-pg-resizer { display: none; }
+.cs-playground__search { display: block; margin: 0 0 12px; }
+.cs-playground__search input { background: #fff; border: 1px solid #d6e0db; border-radius: 10px; box-sizing: border-box; color: inherit; font-size: 13px; padding: 9px 12px; width: 100%; }
+.cs-playground__search input:focus-visible { border-color: #69b58f; outline: 3px solid #68d8a7; outline-offset: 2px; }
+.cs-playground__example-tab[hidden] { display: none; }
+.cs-playground__search-empty { color: #728079; font-size: 12px; margin: 8px 10px; }
+
+@media (min-width: 90rem) {
+  .cs-playground { --cx-pg-header-h: 72px; --cx-pg-nav-default: 248px; --cx-pg-aside-default: clamp(520px, 40vw, 960px); }
+  .cs-playground__header { gap: 14px; justify-content: flex-start; }
+  .cs-playground__header-actions { margin-left: auto; }
+  .cs-playground__body { grid-template-columns: var(--cx-pg-nav-w, var(--cx-pg-nav-default)) minmax(0, 1fr); }
+  .cs-playground[data-cx-pg-nav="collapsed"] .cs-playground__body { grid-template-columns: minmax(0, 1fr); }
+  .cs-playground[data-cx-pg-nav="collapsed"] .cs-playground__sidebar { display: none; }
+  .cs-playground__sidebar { align-self: start; box-sizing: border-box; height: calc(100vh - var(--cx-pg-header-h)); overflow-y: auto; position: sticky; top: var(--cx-pg-header-h); }
+
+  .cs-playground__main--split { align-items: start; column-gap: 32px; display: grid; grid-template-columns: minmax(0, 1fr) var(--cx-pg-aside-w, var(--cx-pg-aside-default)); padding-top: 32px; }
+  .cs-playground[data-cx-pg-aside="collapsed"] .cs-playground__main--split { grid-template-columns: minmax(0, 1fr) 2.75rem; }
+  .cs-playground__main--split > .cs-playground__intro { align-items: flex-start; flex-direction: column; grid-column: 1; grid-row: 1; }
+  .cs-playground__main--split > .cs-playground__aside { grid-column: 2; grid-row: 1; max-height: calc(100vh - var(--cx-pg-header-h) - 32px); top: calc(var(--cx-pg-header-h) + 16px); }
+  .cs-playground__aside .cs-playground__adapter-tabs { margin-top: 8px; }
+
+  .cx-pg-aside { background: #fff; border: 1px solid #dce5e0; border-radius: 16px; box-shadow: 0 18px 40px -28px rgb(5 46 35 / 45%); display: flex; flex-direction: column; min-width: 0; position: sticky; }
+  .cx-pg-aside__bar { align-items: center; background: #f5f8f6; border-bottom: 1px solid #e4ebe7; border-radius: 16px 16px 0 0; display: flex; gap: 8px; padding: 6px 6px 6px 16px; }
+  .cx-pg-aside__title { color: #728079; flex: 1; font-size: 11px; font-weight: 800; letter-spacing: .08em; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+  .cx-pg-aside__body { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 20px 20px; }
+  .cs-playground[data-cx-pg-aside="collapsed"] .cx-pg-aside__bar { border-bottom: 0; border-radius: 16px; justify-content: center; padding: 6px 0; }
+  .cs-playground[data-cx-pg-aside="collapsed"] .cx-pg-aside__title { display: none; }
+  /* Collapsed: the runtime host stays mounted at its width off-screen; no remount or resize. */
+  .cs-playground[data-cx-pg-aside="collapsed"] .cx-pg-aside__body { height: calc(100vh - var(--cx-pg-header-h) - 32px); pointer-events: none; position: absolute; right: 0; top: 0; visibility: hidden; width: calc(var(--cx-pg-aside-w, var(--cx-pg-aside-default)) - 2px); }
+
+  .cx-pg-toggle { align-self: center; background: #fff; border: 1px solid #d6e0db; border-radius: 9px; color: #53665c; cursor: pointer; display: inline-grid; flex: none; height: 34px; padding: 0; place-items: center; width: 34px; }
+  .cx-pg-toggle:hover { border-color: #10b981; color: #047857; }
+  .cx-pg-toggle[aria-expanded="false"] { background: #e8f7ef; color: #047857; }
+  .cx-pg-toggle:focus-visible, .cx-pg-resizer:focus-visible { border-radius: 6px; outline: 2px solid #10b981; outline-offset: 2px; }
+  .cx-pg-resizer { align-items: center; cursor: col-resize; display: flex; justify-content: center; touch-action: none; width: 12px; z-index: 25; }
+  .cx-pg-resizer::before { background: #cfdad5; border-radius: 99px; content: ""; height: 44px; transition: background .15s, height .15s; width: 3px; }
+  .cx-pg-resizer:hover::before, .cx-pg-resizer:focus-visible::before, .cx-pg-resizer.cx-pg-dragging::before { background: #10b981; height: 72px; }
+  .cx-pg-resizer--nav { bottom: 0; left: calc(var(--cx-pg-nav-w, var(--cx-pg-nav-default)) - 6px); position: fixed; top: var(--cx-pg-header-h); }
+  .cx-pg-resizer--aside { bottom: 0; left: -22px; position: absolute; top: 0; }
+  .cs-playground[data-cx-pg-nav="collapsed"] .cx-pg-resizer--nav, .cs-playground[data-cx-pg-aside="collapsed"] .cx-pg-resizer--aside { display: none; }
+  .cs-playground[data-cx-pg-resizing], .cs-playground[data-cx-pg-resizing] * { cursor: col-resize !important; user-select: none !important; }
+}
+
+@media (max-width: 900px) {
+  /* The search stays visible while the example strip scrolls horizontally. */
+  .cs-playground__search { left: 0; position: sticky; width: min(100%, calc(100vw - 40px)); }
+}
+
 @media (max-width: 900px) {
   .cs-playground__body { display: block; }
   .cs-playground__sidebar { border-bottom: 1px solid #dce5e0; border-right: 0; overflow-x: auto; padding: 14px 20px; }
