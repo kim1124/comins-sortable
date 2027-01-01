@@ -94,8 +94,45 @@ destination can cause these problems:
 - Through 0.1.8, a rollback restored the source first. The same error occurred and
   the moved item and its descendants could disappear from the tree. Since 0.1.9,
   the destination is restored first.
-- Even in 0.1.9, if the application changed those areas, their parents, or the moved
+- Through 0.1.10, if the application changed those areas, their parents, or the moved
   item's descendants before the rollback, that change or the moved item can be lost.
+
+Since 0.1.11, a rollback through the per-area setters undoes only the items
+that the drag moved:
+
+- Items that were not moved keep their current objects and order, including items
+  that the application added, removed, or renamed after the change was applied.
+- A moved item returns with its current object, so its edits and current
+  descendants are kept. A transferred item returns next to its nearest surviving
+  original neighbor in the source area, destination first. A reordered or swapped
+  item returns next to its nearest surviving original neighbor in its own area. A
+  copy is removed only while it is still in its destination.
+- A moved item that the application put in another registered area stays there. A
+  reordered item that the application deleted stays deleted. A transferred item that
+  the application deleted from every area returns to its source with its value from
+  before the drag.
+- Each affected area setter is still called once. If an area or an item ID cannot be
+  read before the first write, or a replaced area and the current area hold the same
+  moved ID, no setter is called and rollback throws. A read failure between setters
+  stops the remaining writes. If an earlier rollback setter moves an item into
+  another registered area, or a detached area still holds it, that item is not
+  inserted again; the other items are restored and rollback throws `SortableError`
+  with code `DUPLICATE_ITEM_ID`. An error from the drop change itself takes
+  precedence.
+- If any affected area has been replaced or re-registered before rollback writes,
+  no setter is called. Later replacement or re-registration of a pending area, or
+  a registration change during an observation, stops the remaining writes. The
+  guard reports `SortableError` with code `INVALID_OPTION` unless a preceding error
+  takes priority. Earlier writes stay as they are: rollback is not atomic.
+- A copy is removed only from the destination area it was dropped into. A copy that
+  the application moved to another area, including the original source, stays there.
+- Limit: moved IDs are tracked only in the affected areas and the registered areas
+  of their groups. The same ID in another group does not block rollback, and an item
+  moved outside the affected groups is not tracked.
+- Limit: when the continuously registered destination setter queues its update, the moved item is restored
+  to the source while the destination still shows it until the next render. If the
+  destination ignores that update, the item appears in both areas. Values that a
+  queued setter has not committed yet are not preserved.
 
 Unknown areas, duplicate node or area IDs, and cycles
 fail without mutating the input. Cyclic area updates throw

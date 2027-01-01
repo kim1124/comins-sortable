@@ -89,8 +89,38 @@ collection을 유지합니다. React에서는
 - source에 같은 ID가 남은 tree에 destination을 갱신하면 `DUPLICATE_ITEM_ID`로 실패합니다.
 - 0.1.8까지는 이동을 되돌릴 때 source를 먼저 복원해 같은 오류가 났고, 이동한 item과 하위
   item이 tree에서 사라질 수 있었습니다. 0.1.9부터는 destination을 먼저 복원합니다.
-- 0.1.9에서도 되돌리기 전에 앱이 관련 area나 그 부모, 이동한 item의 하위를 다시
+- 0.1.10까지는 되돌리기 전에 앱이 관련 area나 그 부모, 이동한 item의 하위를 다시
   바꿨다면 그 변경이나 이동한 item을 잃을 수 있습니다.
+
+0.1.11부터 영역별 setter로 되돌릴 때는 드래그가 이동한 item만 되돌립니다.
+
+- 이동하지 않은 item은 변경을 반영한 뒤 앱이 추가·삭제·이름 변경한 item을 포함해 현재
+  객체와 순서를 유지합니다.
+- 이동한 item은 현재 객체로 돌아가므로 그 수정과 현재 하위 collection이 유지됩니다. 영역
+  간 이동한 item은 destination을 먼저 갱신한 뒤 source에서 남아 있는 가장 가까운 원래
+  이웃 옆으로 돌아갑니다. 재정렬·swap한 item은 같은 area에서 남아 있는 가장 가까운 원래
+  이웃 옆으로 돌아갑니다. 복사본은 destination에 남아 있을 때만 제거합니다.
+- 앱이 다른 등록 area로 옮긴 이동 item은 그 자리에 둡니다. 앱이 삭제한 재정렬 item은
+  삭제된 상태로 둡니다. 영역 간 이동한 item을 앱이 모든 area에서 삭제했으면 드래그 전
+  값으로 source에 복원합니다.
+- 영향받은 area의 setter는 지금처럼 한 번씩 호출합니다. 첫 쓰기 전에 area나 item ID를
+  읽지 못하거나 교체된 area와 현재 area가 같은 이동 ID를 가지면 setter를 호출하지 않고
+  오류를 던집니다. setter 사이의 읽기 실패는 남은 쓰기를 멈춥니다. 앞선 롤백 setter가
+  item을 다른 등록 area로 옮겼거나 분리된 area가 그 item을 계속 가지면 그 item은 다시
+  넣지 않고, 나머지 item을 복원한 뒤 코드가 `DUPLICATE_ITEM_ID`인 `SortableError`를
+  던집니다. 드롭 변경 자체의 오류가 있으면 그 오류가 우선합니다.
+- 되돌리기 시작 전에 영향받은 area가 교체되거나 재등록되었으면 setter를 호출하지 않습니다.
+  이후 쓰기 대기 중인 area의 교체·재등록 또는 관찰 중 등록 상태 변경이 있으면 남은 쓰기를
+  중단합니다. 선행 오류가 없다면 코드가 `INVALID_OPTION`인 `SortableError`를 던집니다.
+  이미 반영된 쓰기는 유지되므로 되돌리기는 원자적이지 않습니다.
+- 복사본은 실제로 놓인 destination area에서만 제거합니다. 앱이 복사본을 원래 source 등
+  다른 area로 옮겼으면 그대로 둡니다.
+- 제한: 이동 ID의 위치는 영향받은 area와 그 group의 등록 area에서만 추적합니다. 다른
+  group에 같은 ID가 있어도 되돌리기를 막지 않으며, 영향받은 group 밖으로 옮긴 item은
+  추적하지 않습니다.
+- 제한: 계속 등록된 destination의 setter가 갱신을 대기열에 넣으면, 다음 렌더 전까지 destination에
+  item이 보이는 동안에도 source에 복원합니다. destination이 그 갱신을 무시하면 item이 두
+  area에 모두 나타납니다. 대기열의 setter가 아직 반영하지 않은 값은 보존하지 않습니다.
 
 알 수 없는 area, node·area ID 중복 또는 cycle은 입력을 변경하지 않고
 실패합니다. 순환 이동을 적용하면 코드가 `INVALID_OPTION`인 `SortableError`가 발생합니다.

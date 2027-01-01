@@ -72,6 +72,9 @@ export function fakeElement(
   const styleValues: Record<string, string> = { ...options.style };
   const style = new Proxy(styleValues, {
     get(target, property) {
+      // Custom properties are written and read by name, as in the CSSOM.
+      if (property === 'setProperty') return (name: string, value: string) => { target[name] = String(value); };
+      if (property === 'getPropertyValue') return (name: string) => target[name] ?? '';
       if (typeof property === 'string') {
         return target[property] ?? '';
       }

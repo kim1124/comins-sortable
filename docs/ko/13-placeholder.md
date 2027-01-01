@@ -66,6 +66,14 @@ consumer class 또는 공개 CSS 변수를 재정의할 수 있습니다.
 `placeholder.className`에서 `display`를 따로 정하면 그 값을 따릅니다. 블록 목록의
 일반 `<span>` 같은 요소의 `display: inline` Placeholder는 항목의 공간을 유지하지 않습니다.
 
+0.1.11부터 `styles.css`를 쓰면 Placeholder는 드래그를 시작한 곳에서 항목이 가진
+`margin`도 함께 가집니다. 따라서 항목 간격을 `gap`이 아니라 `margin`으로 준 목록에서
+드래그를 시작해도 나머지 항목이 움직이지 않습니다. `styles.css`는 이 `margin`을 명시도
+0인 규칙으로 적용하므로, `0`과 `div.my-placeholder { margin: 0 }` 같은 규칙을 포함해 앱이
+Placeholder에 정한 `margin`이 우선합니다. `styles.css` 뒤에 오는 `* { margin: 0 }`처럼
+layer 밖의 명시도 0 규칙도 우선합니다. 인라인 항목의 세로 `margin`과 표 구성 요소의
+`margin`은 복사하지 않습니다. `styles.css`가 없으면 Placeholder의 `margin`은 바뀌지 않습니다.
+
 Placeholder는 consumer item 데이터를 복사하지 않습니다. drop, cancel, error,
 unmount 또는 destroy의 모든 종료 경로에서 제거됩니다.
 

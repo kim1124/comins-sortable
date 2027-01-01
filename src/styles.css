@@ -6,6 +6,12 @@
   pointer-events: none;
 }
 
+/* The margins of the dragged item. Any rule of the application for the placeholder wins. */
+:where([data-comins-sortable-placeholder]) {
+  margin: var(--comins-sortable-item-margin-top, 0) var(--comins-sortable-item-margin-right, 0)
+    var(--comins-sortable-item-margin-bottom, 0) var(--comins-sortable-item-margin-left, 0);
+}
+
 [data-comins-sortable-placeholder-preset="default"] {
   background: var(--comins-sortable-placeholder-background, transparent);
 }

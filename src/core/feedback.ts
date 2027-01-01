@@ -96,7 +96,10 @@ export function createFeedback(
   const placeholder = source.ownerDocument.createElement(source.tagName);
   const styledPlaceholder = asStyledElement(placeholder);
   const rect = source.getBoundingClientRect();
-  const { display: sourceDisplay, verticalAlign: sourceAlign } = platform.window.getComputedStyle(source);
+  const sourceStyle = platform.window.getComputedStyle(source);
+  const { display: sourceDisplay, verticalAlign: sourceAlign } = sourceStyle;
+  // The margins of the item where the drag starts, read before the drag writes its own.
+  const sourceMargins = placeholderMargins(sourceDisplay, sourceStyle);
   let displayParent: Element | null = null;
   let setsDisplay = false;
   // The placeholder has the tag of the item but not its classes, so a link that is styled
@@ -216,6 +219,12 @@ export function createFeedback(
   styledPlaceholder.style.boxSizing = 'border-box';
   styledPlaceholder.style.width = `${width}px`;
   styledPlaceholder.style.height = `${height}px`;
+  // The placeholder has no classes of the item, so it lacks the margin that spaces the
+  // items. Only these properties are written; the zero-specificity rule of `styles.css`
+  // turns them into margins, so any rule of the application for the placeholder wins.
+  MARGIN_SIDES.forEach((side, index) => {
+    styledPlaceholder.style.setProperty(`--comins-sortable-item-margin-${side}`, sourceMargins[index]!);
+  });
 
   if (detachedPreview && mode === 'move') {
     styledSource.style.display = 'none';
@@ -428,6 +437,18 @@ function sanitizeDragPreview(element: Element): void {
 
 function placeholderClassNames(className: string | undefined): readonly string[] {
   return className === undefined ? [] : className.trim().split(/\s+/).filter(Boolean);
+}
+
+const MARGIN_SIDES = ['top', 'right', 'bottom', 'left'] as const;
+const MARGIN_PROPERTIES = ['marginTop', 'marginRight', 'marginBottom', 'marginLeft'] as const;
+
+/** The margins that space an item of this display from the items next to it, in side order. */
+function placeholderMargins(display: string, style: CSSStyleDeclaration): readonly string[] {
+  // Table parts have no margins, and the vertical margins of an inline box take no space.
+  const spaced: readonly number[] = /^(?:table-|ruby|contents$|none$)/.test(display)
+    ? []
+    : display === 'inline' ? [1, 3] : [0, 1, 2, 3];
+  return MARGIN_PROPERTIES.map((property, index) => (spaced.includes(index) && style[property]) || '0px');
 }
 
 /** The display that gives the placeholder the box of the item, or null when it has one. */

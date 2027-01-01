@@ -2,6 +2,29 @@
 
 All notable behavior and public API changes to this project are recorded here.
 
+## 0.1.11
+
+### Highlights
+
+- With `styles.css`, fix the other items moving by the item's margin when a drag starts in a list that spaces its items with `margin` instead of `gap`.
+- In React, Vue, and Svelte, a drag that ends without a drop now undoes only the items it moved. Items that the application added, removed, renamed, or reordered after the drop change was applied, and edits to the moved item itself, are no longer overwritten with the values from before the drag.
+
+### 주요 변경
+
+- `styles.css`를 쓰면, 항목 간격을 `gap`이 아니라 `margin`으로 준 목록에서 드래그를 시작하면 나머지 항목이 그 여백만큼 움직이던 문제를 수정했습니다.
+- React, Vue, Svelte에서 드롭 없이 끝난 드래그는 이동한 항목만 되돌립니다. 드롭 변경을 반영한 뒤 앱이 추가·삭제·이름 변경·재정렬한 항목과 이동한 항목 자체의 수정은 더 이상 드래그 전 값으로 덮어쓰지 않습니다.
+
+### Behavior and compatibility
+
+- With `styles.css`, the placeholder takes the margin that the dragged item had where the drag started. `styles.css` applies it through a zero-specificity rule, so any margin that the application sets for the placeholder, through `placeholder.className`, a tag and class such as `div.my-placeholder { margin: 0 }`, or the placeholder attributes, still wins. An unlayered rule without specificity, such as `* { margin: 0 }`, that comes after `styles.css` also wins. The vertical margins of an inline item and the margins of table parts are not copied.
+- Without `styles.css`, the placeholder margin is unchanged. Applications that gave `placeholder.className` the item margin as a workaround can keep it. The public API and dependencies are unchanged.
+- Adapter rollback keeps the current objects and order of the items it did not move and restores each moved item with its current object. A transferred item returns next to its nearest surviving original neighbor in the source area; a reordered or swapped item returns next to its nearest surviving original neighbor in its area; a copy is removed only while it is still in its destination. Each affected area setter is still called once, destination first for a transfer.
+- Rollback leaves a moved item where the application put it when it is already in another registered area. A reordered item that the application deleted stays deleted. A transferred item that the application deleted everywhere returns to its source with its value from before the drag.
+- If reading an area or its item IDs fails before rollback writes anything, or the same moved ID is held by a replaced and a current area, rollback calls no setter and throws. A read failure between setters stops the remaining writes. When an earlier rollback setter moves an item into another registered area, or a detached area still holds it, that item is not inserted again and rollback throws `SortableError` with code `DUPLICATE_ITEM_ID` after restoring the other items. An error from the drop change itself still takes precedence.
+- Rollback rejects a replaced or re-registered affected area before writing, and stops remaining writes if a pending area is replaced or re-registered during rollback. Registration changes during observation also invalidate the current calculation. These guards report `SortableError` with code `INVALID_OPTION` unless a preceding error takes priority; earlier writes are not undone. A copy that the application moved out of its destination, including into the original source, is kept.
+- Limit: moved IDs are tracked only in the affected areas and the registered areas of their groups. The same ID in another group does not block rollback, and an item moved outside the affected groups is not tracked.
+- Limit: when the continuously registered destination setter queues its update, as a framework render does, the moved item is restored to the source although the destination still shows it until the next render. If the destination ignores that update, the item appears in both areas. Values that a queued setter has not committed yet are not preserved.
+
 ## 0.1.10
 
 ### Highlights
