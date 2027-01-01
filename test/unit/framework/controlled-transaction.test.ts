@@ -227,7 +227,7 @@ test('apply rejects current duplicate group IDs before setters or root callback 
   assert.deepEqual(done, [{ id: 'c' }]);
 });
 
-test('apply and rollback keep snapshot bindings when a setter replaces another registered area', () => {
+test('apply keeps snapshot bindings and rollback refuses an area a setter re-registered', () => {
   const registry = new BindingRegistry<{ id: string }>();
   let todo = [{ id: 'a' }, { id: 'b' }];
   let originalDone = [{ id: 'c' }];
@@ -264,8 +264,11 @@ test('apply and rollback keep snapshot bindings when a setter replaces another r
   });
 
   assert.throws(() => transaction.apply(transferChange()), /root callback failed/);
-  assert.deepEqual(todo, [{ id: 'a' }, { id: 'b' }]);
-  assert.deepEqual(originalDone, [{ id: 'c' }]);
+  // Apply still wrote the snapshot bindings. Rollback is not atomic: the
+  // re-registered destination makes it refuse every write, so the application
+  // reconciles this partial state instead of a stale restore.
+  assert.deepEqual(todo, [{ id: 'a' }]);
+  assert.deepEqual(originalDone, [{ id: 'c' }, { id: 'b' }]);
   assert.deepEqual(replacementDone, [{ id: 'replacement' }]);
 });
 

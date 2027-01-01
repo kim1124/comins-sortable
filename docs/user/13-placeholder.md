@@ -67,6 +67,15 @@ shown the same way, unless `placeholder.className` sets another `display`. The
 inline placeholder of an element such as a plain `<span>` in a block list does not
 keep the item's space.
 
+Since 0.1.11, with `styles.css`, the placeholder also takes the margin that
+the item had where the drag started, so items spaced with `margin` instead of `gap`
+no longer move when a drag starts. `styles.css` applies this margin through a
+zero-specificity rule, so a margin that the application sets for the placeholder,
+including `0` and a rule such as `div.my-placeholder { margin: 0 }`, wins. An
+unlayered rule without specificity, such as `* { margin: 0 }`, after `styles.css`
+also wins. The vertical margins of an inline item and the margins of table parts are
+not copied. Without `styles.css`, the placeholder margin does not change.
+
 The placeholder does not copy consumer item data. It is removed on every drop,
 cancel, error, unmount, or destroy path.
 

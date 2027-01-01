@@ -19,16 +19,12 @@ Vanilla JavaScript, React, Vue, and Svelte share a TypeScript core with zero run
 Recorded in the React Playground with 0.1.10.
 
 <!-- release-summary:start -->
-## What's new in 0.1.10
+## What's new in 0.1.11
 
-- Behavior change: once an inner area accepts an item, an area around it whose group does not take the item no longer blocks the move. If an outer group name or `put` blocked inner moves, put that rule on the inner areas. An outer area whose group takes the item can still refuse it with `accept`, and a disabled outer area still blocks the move.
-- Check your app: if an item click handler uses a flag to ignore the click after a drag, remove the flag from that handler. The click no longer reaches it, so the flag would swallow the next click instead. Keep the flag in handlers that run before the area, such as React `onClickCapture`; they still receive the click.
-- Fix nested boards whose columns and cards use different groups: cards now sort and move inside a column, and columns can pass over cards.
-- Stop the click that a browser sends after a drag from opening links or running item click handlers.
+- With `styles.css`, fix the other items moving by the item's margin when a drag starts in a list that spaces its items with `margin` instead of `gap`.
+- In React, Vue, and Svelte, a drag that ends without a drop now undoes only the items it moved. Items that the application added, removed, renamed, or reordered after the drop change was applied, and edits to the moved item itself, are no longer overwritten with the values from before the drag.
 
-8 more changes are in the changelog.
-
-[Full changelog](https://github.com/kim1124/comins-sortable/blob/main/CHANGELOG.md) · [Release status](https://github.com/kim1124/comins-sortable/blob/main/docs/verification/0.1.10-local-validation.md)
+[Full changelog](https://github.com/kim1124/comins-sortable/blob/main/CHANGELOG.md) · [Release status](https://github.com/kim1124/comins-sortable/blob/main/docs/verification/0.1.11-local-validation.md)
 
 <!-- release-summary:end -->
 

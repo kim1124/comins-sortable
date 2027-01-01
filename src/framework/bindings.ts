@@ -22,11 +22,36 @@ interface BindingRecord<T> {
   binding: FrameworkAreaBinding<T>;
 }
 
+/**
+ * Internal, short-lived record of registry mutations for a bounded set of area
+ * IDs. It never calls back into application code.
+ */
+export interface RegistrationWatch {
+  /** Register and effective unregister mutations of watched areas so far. */
+  readonly mutations: number;
+  /** True when a watched area was successfully registered since the watch began. */
+  hasSuccessfulRegistration(areaId: string): boolean;
+  /** Releases the record. Repeated calls are no-ops. */
+  stop(): void;
+}
+
+interface WatchRecord {
+  areaIds: ReadonlySet<string>;
+  registered: Set<string>;
+  mutations: number;
+}
+
 export class BindingRegistry<T> {
   private readonly bindings = new Map<string, BindingRecord<T>>();
+  private readonly watches = new Set<WatchRecord>();
 
   get size(): number {
     return this.bindings.size;
+  }
+
+  /** Number of unreleased registration watches; internal instrumentation. */
+  get activeWatchCount(): number {
+    return this.watches.size;
   }
 
   register(binding: FrameworkAreaBinding<T>): () => void {
@@ -38,15 +63,44 @@ export class BindingRegistry<T> {
     this.scanGroups(new Set([binding.group]), binding);
     const token = Symbol(areaId);
     this.bindings.set(areaId, { token, binding });
+    this.record(areaId, true);
     return () => {
       if (this.bindings.get(areaId)?.token === token) {
         this.bindings.delete(areaId);
+        this.record(areaId, false);
       }
     };
   }
 
   unregister(areaId: string): void {
-    this.bindings.delete(areaId);
+    if (this.bindings.delete(areaId)) this.record(areaId, false);
+  }
+
+  /** Starts recording registry mutations of the given area IDs. */
+  watch(areaIds: Iterable<string>): RegistrationWatch {
+    const record: WatchRecord = {
+      areaIds: new Set(areaIds),
+      registered: new Set(),
+      mutations: 0,
+    };
+    this.watches.add(record);
+    return {
+      get mutations() {
+        return record.mutations;
+      },
+      hasSuccessfulRegistration: (areaId) => record.registered.has(areaId),
+      stop: () => {
+        this.watches.delete(record);
+      },
+    };
+  }
+
+  private record(areaId: string, registered: boolean): void {
+    for (const watch of this.watches) {
+      if (!watch.areaIds.has(areaId)) continue;
+      watch.mutations += 1;
+      if (registered) watch.registered.add(areaId);
+    }
   }
 
   get(areaId: string): FrameworkAreaBinding<T> | undefined {
